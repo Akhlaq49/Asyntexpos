@@ -109,6 +109,8 @@ builder.Services.AddCors(options =>
                 "http://aanduwholesellerllc.com",
                 "https://OneTouchAutomationPOS.asyntexconsultancy.com",
                 "http://OneTouchAutomationPOS.asyntexconsultancy.com",
+                "https://POS.onetouchatm.com",
+                "http://POS.onetouchatm.com",
                 "https://faizmart.co.uk",
                 "http://faizmart.co.uk"
 
