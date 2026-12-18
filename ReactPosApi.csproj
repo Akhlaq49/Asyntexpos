@@ -31,6 +31,7 @@
     <EmbeddedResource Include="Database\INVT\Schema.sql" LogicalName="INVT/Schema.sql" />
     <EmbeddedResource Include="Database\CATL\Schema.sql" LogicalName="CATL/Schema.sql" />
     <EmbeddedResource Include="Database\ACCT\Schema.sql" LogicalName="ACCT/Schema.sql" />
+    <EmbeddedResource Include="Database\SALE\Schema.sql" LogicalName="SALE/Schema.sql" />
     <!-- tests (unit tests project, Python acceptance tests, fixtures): not part of the app -->
     <Compile Remove="Tests\**" />
     <Content Remove="Tests\**" />

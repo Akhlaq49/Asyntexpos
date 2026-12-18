@@ -56,6 +56,7 @@ public class AppDbContext : DbContext
     public DbSet<FinanceEntry> FinanceEntries => Set<FinanceEntry>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<QuotationApproval> QuotationApprovals => Set<QuotationApproval>();
+    public DbSet<QuotationDraft> QuotationDrafts => Set<QuotationDraft>();
 
     // Inventory
     public DbSet<Category> Categories => Set<Category>();
@@ -291,6 +292,12 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<TaxType>(e => e.HasIndex(nameof(TaxType.TenantId), nameof(TaxType.Name), SoftDelete.DeletedKey).IsUnique().HasDatabaseName("UX_TaxTypes_TenantId_Name"));
         modelBuilder.Entity<Role>(e => e.HasIndex(nameof(Role.TenantId), nameof(Role.Name), SoftDelete.DeletedKey).IsUnique().HasDatabaseName("UX_Roles_TenantId_Name"));
         modelBuilder.Entity<QuotationApproval>(e => { e.HasIndex(a => a.QuotationId); e.HasIndex(a => new { a.TenantId, a.Status }); });
+        modelBuilder.Entity<QuotationDraft>(e =>
+        {
+            e.Property(d => d.Payload).HasColumnType("longtext");
+            e.Property(d => d.GrandTotal).HasPrecision(18, 2);
+            e.HasIndex(d => new { d.TenantId, d.Status });
+        });
         modelBuilder.Entity<PurchasePayment>(e => { e.HasIndex(p => p.PurchaseId); e.HasIndex(p => p.PurchaseOrderId); });
         // goods sent back to the supplier from a received purchase
         modelBuilder.Entity<PurchaseReturn>(e =>

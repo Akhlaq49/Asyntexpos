@@ -24,7 +24,7 @@ public static class DbNames
         InvtUnit = "INVT_UNIT", InvtWrnt = "INVT_WRNT", InvtStck = "INVT_STCK", InvtPprc = "INVT_PPRC";
     // ── SALE sales ──
     public const string SaleHead = "SALE_HEAD", SaleItem = "SALE_ITEM", SalePymt = "SALE_PYMT", SaleRtrn = "SALE_RTRN",
-        SaleRtit = "SALE_RTIT", SaleQuot = "SALE_QUOT", SaleQtit = "SALE_QTIT", SaleQapr = "SALE_QAPR";
+        SaleRtit = "SALE_RTIT", SaleQuot = "SALE_QUOT", SaleQtit = "SALE_QTIT", SaleQapr = "SALE_QAPR", SaleQdrf = "SALE_QDRF";
     // ── PRCH purchases ──
     public const string PrchHead = "PRCH_HEAD", PrchItem = "PRCH_ITEM", PrchPymt = "PRCH_PYMT", PrchOrdr = "PRCH_ORDR",
         PrchOrit = "PRCH_ORIT", PrchRtrn = "PRCH_RTRN", PrchRtit = "PRCH_RTIT", PrchRfnd = "PRCH_RFND";
@@ -52,6 +52,7 @@ public static class DbNames
         [typeof(Unit)] = InvtUnit, [typeof(Warranty)] = InvtWrnt, [typeof(StockEntry)] = InvtStck, [typeof(ProductPurchasePrice)] = InvtPprc,
         [typeof(Sale)] = SaleHead, [typeof(SaleItem)] = SaleItem, [typeof(SalePayment)] = SalePymt, [typeof(SalesReturn)] = SaleRtrn,
         [typeof(SalesReturnItem)] = SaleRtit, [typeof(Quotation)] = SaleQuot, [typeof(QuotationItem)] = SaleQtit, [typeof(QuotationApproval)] = SaleQapr,
+        [typeof(QuotationDraft)] = SaleQdrf,
         [typeof(Purchase)] = PrchHead, [typeof(PurchaseItem)] = PrchItem, [typeof(PurchasePayment)] = PrchPymt, [typeof(PurchaseOrder)] = PrchOrdr,
         [typeof(PurchaseOrderItem)] = PrchOrit, [typeof(PurchaseReturn)] = PrchRtrn, [typeof(PurchaseReturnItem)] = PrchRtit, [typeof(PurchaseReturnRefund)] = PrchRfnd,
         [typeof(Expense)] = FincExpn, [typeof(ExpenseCategory)] = FincExct, [typeof(FinanceEntry)] = FincEntr, [typeof(TaxType)] = FincTaxt,
@@ -64,7 +65,7 @@ public static class DbNames
     };
 
     /// <summary>Table names before the naming convention (used only to stop the app on a database not yet migrated);
-    /// tables made after it (INVT_PPRC, ACCT_JVHD, ACCT_JVLN) have none</summary>
+    /// tables made after it (INVT_PPRC, ACCT_JVHD, ACCT_JVLN, SALE_QDRF) have none</summary>
     public static readonly IReadOnlyDictionary<string, string> Legacy = new Dictionary<string, string>
     {
         ["Tenants"] = SystTnnt, ["TenantMenuConfigs"] = SystMenu, ["FormFieldConfigs"] = SystForm, ["TermsConditions"] = SystTerm,
