@@ -33,7 +33,9 @@ public class LedgerTouches
 ///   Purchase (received)       Stock, non-stock purchases,            Payable (supplier), discounts from suppliers
 ///                             tax paid, shipping on purchases
 ///   Opening stock / stock entry  Stock                               Stock brought in by the owner
-///   PurchasePayment           Payable (supplier)                     Cash / bank   (a refund the other way; a return credit: Supplier returns)
+///   PurchasePayment           Payable (supplier)                     Cash / bank   (a refund the other way; a return credit: Supplier returns;
+///                                                                    a share of a payment on account: nothing - the SupplierPayment moved the money)
+///   SupplierPayment (on account) Payable (supplier)                  Cash / bank   (the whole amount, used on bills or still an advance)
 ///   PurchaseReturn            Supplier returns to be refunded        Stock
 ///   PurchaseReturnRefund      Cash / bank                            Supplier returns to be refunded
 ///   Expense                   its category's expense account         Cash
@@ -71,6 +73,7 @@ public class LedgerPoster
                 case PurchaseReturn x: Touch(t, e, VoucherType.PurchaseReturn, "Id", true); t.Dates.Add(x.ReturnDate); break;
                 case PurchaseReturnItem: Touch(t, e, VoucherType.PurchaseReturn, "PurchaseReturnId", true); Product(t, e, "ProductId"); break;
                 case PurchaseReturnRefund: Touch(t, e, VoucherType.PurchaseReturnRefund, "Id", false); break;
+                case SupplierPayment: Touch(t, e, VoucherType.SupplierPayment, "Id", false); break;
                 case Expense: Touch(t, e, VoucherType.Expense, "Id", false); break;
                 case FinanceEntry: Touch(t, e, VoucherType.FinanceEntry, "Id", false); break;
                 case JournalVoucher: Touch(t, e, VoucherType.JournalVoucher, "Id", false); break;
@@ -193,6 +196,7 @@ public class LedgerPoster
         all.AddRange((await _db.PurchasePayments.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.PurchasePayment, id)));
         all.AddRange((await _db.PurchaseReturns.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.PurchaseReturn, id)));
         all.AddRange((await _db.PurchaseReturnRefunds.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.PurchaseReturnRefund, id)));
+        all.AddRange((await _db.SupplierPayments.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.SupplierPayment, id)));
         all.AddRange((await _db.Expenses.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.Expense, id)));
         all.AddRange((await _db.FinanceEntries.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.FinanceEntry, id)));
         all.AddRange((await _db.JournalVouchers.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.JournalVoucher, id)));
@@ -235,7 +239,7 @@ public class LedgerPoster
     private static string Describe(string type) => type switch
     {
         VoucherType.SalePayment => "a sale payment", VoucherType.SalesReturn => "a sales return", VoucherType.PurchasePayment => "a supplier payment",
-        VoucherType.PurchaseReturn => "a purchase return", VoucherType.PurchaseReturnRefund => "a supplier refund", VoucherType.FinanceEntry => "a capital / loan entry",
+        VoucherType.PurchaseReturn => "a purchase return", VoucherType.PurchaseReturnRefund => "a supplier refund", VoucherType.SupplierPayment => "a payment on account", VoucherType.FinanceEntry => "a capital / loan entry",
         VoucherType.Expense => "an expense", VoucherType.JournalVoucher => "a journal voucher", VoucherType.Sale => "a sale", VoucherType.Purchase => "a purchase", _ => "a document",
     };
 
@@ -256,6 +260,7 @@ public class LedgerPoster
         VoucherType.PurchasePayment => await PurchasePaymentAsync(id, ct),
         VoucherType.PurchaseReturn => await PurchaseReturnAsync(id, ct),
         VoucherType.PurchaseReturnRefund => await PurchaseReturnRefundAsync(id, ct),
+        VoucherType.SupplierPayment => await SupplierPaymentAsync(id, ct),
         VoucherType.Expense => await ExpenseAsync(id, ct),
         VoucherType.FinanceEntry => await FinanceAsync(id, ct),
         VoucherType.JournalVoucher => await JournalVoucherAsync(id, ct),
@@ -380,7 +385,7 @@ public class LedgerPoster
     private async Task<JournalEntry?> PurchasePaymentAsync(int id, CancellationToken ct)
     {
         var p = await _db.PurchasePayments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (p == null) return null;
+        if (p == null || p.SupplierPaymentId != null) return null;     // a share of a payment on account: posted with it
         var purchase = await _db.Purchases.IgnoreQueryFilters().AsNoTracking().Where(x => x.TenantId == _tenant && x.Id == p.PurchaseId)
             .Select(x => new { x.Reference, x.SupplierName }).FirstOrDefaultAsync(ct);
         if (Internal(purchase?.SupplierName)) return null;
@@ -392,6 +397,16 @@ public class LedgerPoster
         else l.Add(await _chart.MoneyAsync(p.Method, ct), -amount, note: p.Method);
         var what = p.Type == PurchasePaymentType.Refund ? "Refund from" : p.Method == PurchasePaymentRules.ReturnCredit ? "Return credit with" : "Payment to";
         return Done(l, p.Date, VoucherType.PurchasePayment, p.Id, p.Reference ?? purchase?.Reference, $"{what} {purchase?.SupplierName} for {purchase?.Reference}");
+    }
+
+    /// <summary>Paid on account: the whole amount leaves the supplier's balance (what isn't on a bill yet is an advance)</summary>
+    private async Task<JournalEntry?> SupplierPaymentAsync(int id, CancellationToken ct)
+    {
+        var p = await _db.SupplierPayments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (p == null) return null;
+        var l = L().Add(_chart.Id(LedgerChart.Payable), p.Amount, LedgerPartyType.Supplier, null, p.SupplierName, "on account")
+            .Add(await _chart.MoneyAsync(p.Method, ct), -p.Amount, note: p.Method);
+        return Done(l, p.Date, VoucherType.SupplierPayment, p.Id, p.Reference, $"Payment on account to {p.SupplierName}");
     }
 
     private async Task<JournalEntry?> PurchaseReturnAsync(int id, CancellationToken ct)

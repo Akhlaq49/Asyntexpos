@@ -71,6 +71,8 @@ public class PurchasesController : ControllerBase
         {
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
+            var invalid = Normalize(dto.Items, dto.OrderTax, dto.Shipping, dto.Discount, dto.Paid, out var total);
+            if (invalid != null) return BadRequest(new { error = invalid, message = invalid });
 
             var purchase = new Purchase
             {
@@ -82,10 +84,10 @@ public class PurchasesController : ControllerBase
                 OrderTax = dto.OrderTax,
                 Discount = dto.Discount,
                 Shipping = dto.Shipping,
-                Total = dto.Total,
+                Total = total,
                 Paid = dto.Paid,
                 Notes = dto.Notes,
-                PaymentStatus = CalculatePaymentStatus(dto.Paid, dto.Total),
+                PaymentStatus = PurchasePaymentRules.Status(dto.Paid, total),
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,
             };
@@ -97,7 +99,7 @@ public class PurchasesController : ControllerBase
             if (dto.Paid > 0)
                 _context.PurchasePayments.Add(new PurchasePayment
                 {
-                    PurchaseId = purchase.Id, Type = PurchasePaymentType.Payment, Amount = dto.Paid, Method = "Cash",
+                    PurchaseId = purchase.Id, Type = PurchasePaymentType.Payment, Amount = dto.Paid, Method = Method(dto.PaymentMethod),
                     Reference = $"{purchase.Reference}-P1", Date = dto.Date, Notes = "Paid when the purchase was recorded",
                     CreatedBy = User.FindFirstValue(ClaimTypes.Name), CreatedAt = DateTime.UtcNow,
                 });
@@ -180,6 +182,8 @@ public class PurchasesController : ControllerBase
 
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
+            var invalid = Normalize(dto.Items, dto.OrderTax, dto.Shipping, dto.Discount, dto.Paid, out var total);
+            if (invalid != null) return BadRequest(new { error = invalid, message = invalid });
 
             var oldStatus = purchase.Status;
             var oldItems = purchase.Items?.ToList() ?? new List<PurchaseItem>();
@@ -209,7 +213,7 @@ public class PurchasesController : ControllerBase
             purchase.OrderTax = dto.OrderTax;
             purchase.Discount = dto.Discount;
             purchase.Shipping = dto.Shipping;
-            purchase.Total = dto.Total;
+            purchase.Total = total;
             // a changed Paid amount is recorded as an extra payment or a refund, so the history stays complete
             var paidRecords = await _context.PurchasePayments.Where(p => p.PurchaseId == purchase.Id).ToListAsync();
             var paidDiff = dto.Paid - PurchasePaymentRules.NetPaid(paidRecords);
@@ -218,13 +222,13 @@ public class PurchasesController : ControllerBase
                 {
                     PurchaseId = purchase.Id, PurchaseOrderId = purchase.PurchaseOrderId,
                     Type = paidDiff > 0 ? PurchasePaymentType.Payment : PurchasePaymentType.Refund, Amount = Math.Abs(paidDiff),
-                    Method = "Cash", Reference = $"{dto.Reference}-{(paidDiff > 0 ? "P" : "RF")}{paidRecords.Count + 1}",
+                    Method = Method(dto.PaymentMethod), Reference = $"{dto.Reference}-{(paidDiff > 0 ? "P" : "RF")}{paidRecords.Count + 1}",
                     Date = DateTime.UtcNow, Notes = "Paid amount changed when the purchase was edited",
                     CreatedBy = User.FindFirstValue(ClaimTypes.Name), CreatedAt = DateTime.UtcNow,
                 });
             purchase.Paid = dto.Paid;
             purchase.Notes = dto.Notes;
-            purchase.PaymentStatus = CalculatePaymentStatus(dto.Paid, dto.Total);
+            purchase.PaymentStatus = PurchasePaymentRules.Status(dto.Paid, total);
             purchase.UpdatedAt = DateTime.UtcNow;
 
             // Remove old line items
@@ -331,6 +335,11 @@ public class PurchasesController : ControllerBase
             if (purchase.Items != null)
                 _context.PurchaseItems.RemoveRange(purchase.Items);
 
+            // its payment records go with it (their ledger entries too): money paid directly on it is no longer
+            // counted as paid out; a share of a payment on account goes back to that payment's advance
+            var payments = await _context.PurchasePayments.Where(p => p.PurchaseId == purchase.Id).ToListAsync();
+            _context.PurchasePayments.RemoveRange(payments);
+
             _context.Purchases.Remove(purchase);
             await _context.SaveChangesAsync();
             await PurchasePriceService.EnsureAllAsync(_context);   // purchase prices follow the latest received purchase
@@ -345,16 +354,33 @@ public class PurchasesController : ControllerBase
         }
     }
 
-    private string CalculatePaymentStatus(decimal paid, decimal total)
+    private static string Method(string? method) =>
+        string.IsNullOrWhiteSpace(method) || method.Trim() == PurchasePaymentRules.ReturnCredit ? "Cash" : method.Trim()[..Math.Min(30, method.Trim().Length)];
+
+    /// <summary>
+    /// The line costs and the total are worked out here, not taken from the browser (same formula as the purchase
+    /// screens): tax per unit = price x tax%, unit cost = price + tax - discount per unit, line = unit cost x quantity,
+    /// total = lines + order tax + shipping - discount. Returns the problem, or null when the purchase is fine.
+    /// </summary>
+    private static string? Normalize(List<CreatePurchaseItemDto>? items, decimal orderTax, decimal shipping, decimal discount, decimal paid, out decimal total)
     {
-        if (paid >= total)
-            return "Paid";
-        else if (paid == 0)
-            return "Unpaid";
-        else if (paid > 0 && paid < total)
-            return "Partial";
-        else
-            return "Overdue";
+        total = 0;
+        if (orderTax < 0 || shipping < 0 || discount < 0) return "Order tax, shipping and discount can't be negative.";
+        if (paid < 0) return "The amount paid can't be negative.";
+        decimal lines = 0;
+        foreach (var i in items ?? new List<CreatePurchaseItemDto>())
+        {
+            var name = string.IsNullOrWhiteSpace(i.ProductName) ? "A line" : i.ProductName;
+            if (i.Quantity <= 0) return $"{name}: quantity must be more than 0.";
+            if (i.ProductId.HasValue && i.Quantity != Math.Floor(i.Quantity)) return $"{name}: enter a whole quantity.";
+            if (i.PurchasePrice < 0 || i.Discount < 0 || i.TaxPercentage < 0) return $"{name}: price, discount and tax can't be negative.";
+            i.TaxAmount = Math.Round(i.PurchasePrice * i.TaxPercentage / 100, 2);
+            i.UnitCost = Math.Max(0, Math.Round(i.PurchasePrice + i.TaxAmount - i.Discount, 2));
+            i.TotalCost = Math.Round(i.UnitCost * i.Quantity, 2);
+            lines += i.TotalCost;
+        }
+        total = Math.Max(0, Math.Round(lines + orderTax + shipping - discount, 2));
+        return null;
     }
 
     private PurchaseDto MapToPurchaseDto(Purchase purchase)

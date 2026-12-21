@@ -27,7 +27,7 @@ public static class DbNames
         SaleRtit = "SALE_RTIT";
     // ── PRCH purchases ──
     public const string PrchHead = "PRCH_HEAD", PrchItem = "PRCH_ITEM", PrchPymt = "PRCH_PYMT", PrchOrdr = "PRCH_ORDR",
-        PrchOrit = "PRCH_ORIT", PrchRtrn = "PRCH_RTRN", PrchRtit = "PRCH_RTIT", PrchRfnd = "PRCH_RFND";
+        PrchOrit = "PRCH_ORIT", PrchRtrn = "PRCH_RTRN", PrchRtit = "PRCH_RTIT", PrchRfnd = "PRCH_RFND", PrchSpay = "PRCH_SPAY";
     // ── FINC finance ──
     public const string FincExpn = "FINC_EXPN", FincExct = "FINC_EXCT", FincEntr = "FINC_ENTR", FincTaxt = "FINC_TAXT";
     // ── ACCT accounting ──
@@ -48,7 +48,7 @@ public static class DbNames
         [typeof(Sale)] = SaleHead, [typeof(SaleItem)] = SaleItem, [typeof(SalePayment)] = SalePymt, [typeof(SalesReturn)] = SaleRtrn,
         [typeof(SalesReturnItem)] = SaleRtit,
         [typeof(Purchase)] = PrchHead, [typeof(PurchaseItem)] = PrchItem, [typeof(PurchasePayment)] = PrchPymt, [typeof(PurchaseOrder)] = PrchOrdr,
-        [typeof(PurchaseOrderItem)] = PrchOrit, [typeof(PurchaseReturn)] = PrchRtrn, [typeof(PurchaseReturnItem)] = PrchRtit, [typeof(PurchaseReturnRefund)] = PrchRfnd,
+        [typeof(PurchaseOrderItem)] = PrchOrit, [typeof(PurchaseReturn)] = PrchRtrn, [typeof(PurchaseReturnItem)] = PrchRtit, [typeof(PurchaseReturnRefund)] = PrchRfnd, [typeof(SupplierPayment)] = PrchSpay,
         [typeof(Expense)] = FincExpn, [typeof(ExpenseCategory)] = FincExct, [typeof(FinanceEntry)] = FincEntr, [typeof(TaxType)] = FincTaxt,
         [typeof(LedgerAccount)] = AcctChrt, [typeof(JournalEntry)] = AcctJrnl, [typeof(JournalLine)] = AcctDetl, [typeof(AccountingSettings)] = AcctStng,
         [typeof(JournalVoucher)] = AcctJvhd, [typeof(JournalVoucherLine)] = AcctJvln,

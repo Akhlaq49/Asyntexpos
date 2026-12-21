@@ -56,7 +56,8 @@ public class TransactionsController : ControllerBase
         // (return credits only lower what is owed, and stock the owner brought in wasn't paid for - neither is a money movement)
         var internalIds = await db.Purchases.Where(p => InternalSuppliers.Contains(p.SupplierName)).Select(p => p.Id).ToListAsync();
         var purchasePayments = await db.PurchasePayments
-            .Where(p => p.Date >= start && p.Date < end && p.Method != PurchasePaymentRules.ReturnCredit && !internalIds.Contains(p.PurchaseId)).ToListAsync();
+            .Where(p => p.Date >= start && p.Date < end && p.Method != PurchasePaymentRules.ReturnCredit && !internalIds.Contains(p.PurchaseId)
+                     && p.SupplierPaymentId == null).ToListAsync();      // shares of a payment on account: the money moved with it (below)
         var purchaseIds = purchasePayments.Select(p => p.PurchaseId).Distinct().ToList();
         var purchases = await db.Purchases.Where(p => purchaseIds.Contains(p.Id))
             .Select(p => new { p.Id, p.Reference, p.SupplierName }).ToDictionaryAsync(p => p.Id);
@@ -74,6 +75,15 @@ public class TransactionsController : ControllerBase
                 PurchaseOrderNo = p.PurchaseOrderId != null && poNumbers.TryGetValue(p.PurchaseOrderId.Value, out var no) ? no : null,
                 Notes = p.Notes, CreatedBy = p.CreatedBy,
             };
+        }));
+
+        // payments to suppliers on account (out): one movement each, however many bills it paid
+        var onAccount = await db.SupplierPayments.Where(p => p.Date >= start && p.Date < end).ToListAsync();
+        list.AddRange(onAccount.Select(p => new TransactionDto
+        {
+            Key = $"SPA-{p.Id}", Date = p.Date, Kind = "Supplier payment", Direction = "Out", Amount = p.Amount, Method = p.Method,
+            Reference = p.PaymentRef ?? p.Reference, Document = p.Reference, Party = p.SupplierName,
+            Notes = string.IsNullOrWhiteSpace(p.Notes) ? "Paid on account" : p.Notes, CreatedBy = p.CreatedBy,
         }));
 
         // money back from suppliers for goods returned (in)

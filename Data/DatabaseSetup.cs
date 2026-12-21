@@ -10,7 +10,7 @@ namespace ReactPosApi.Data;
 public static class DatabaseSetup
 {
     /// <summary>Embedded scripts, in the order they run</summary>
-    public static readonly string[] Scripts = { "SYST/Procedures.sql", "INVT/Schema.sql", "ACCT/Schema.sql" };
+    public static readonly string[] Scripts = { "SYST/Procedures.sql", "INVT/Schema.sql", "PRCH/Schema.sql", "ACCT/Schema.sql" };
 
     public static void Apply(AppDbContext db)
     {

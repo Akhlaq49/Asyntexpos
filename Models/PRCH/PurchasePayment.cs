@@ -20,6 +20,10 @@ public class PurchasePayment : ITenantEntity
     /// <summary>The purchase order the receipt belongs to (null for purchases entered directly)</summary>
     public int? PurchaseOrderId { get; set; }
 
+    /// <summary>Set when this is a share of a payment on account (<see cref="SupplierPayment"/>): the money moved
+    /// with that payment, so this record only says which bill it paid (it posts nothing to the ledger)</summary>
+    public int? SupplierPaymentId { get; set; }
+
     /// <summary><see cref="PurchasePaymentType"/>: Payment (money out) or Refund (money back in)</summary>
     [Required, MaxLength(20)]
     public string Type { get; set; } = PurchasePaymentType.Payment;

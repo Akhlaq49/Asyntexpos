@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ReactPosApi.Controllers;
 using ReactPosApi.Data;
 using ReactPosApi.DTOs;
 
@@ -106,11 +107,14 @@ public class ReportService : IReportService
 
     public async Task<List<SupplierDueReportItemDto>> GetSupplierDueReportAsync(DateTime? from, DateTime? to)
     {
-        var purchases = await _db.Purchases.ToListAsync();
-        if (from.HasValue) purchases = purchases.Where(p => p.Date >= from.Value).ToList();
-        if (to.HasValue) purchases = purchases.Where(p => p.Date <= to.Value.AddDays(1)).ToList();
+        // only bills that are owed: received purchases from real suppliers (not pending / ordered / cancelled ones,
+        // nor opening stock and stock entries), with something still to pay
+        var q = _db.Purchases.Where(p => p.Status == "Received" && !TransactionsController.InternalSuppliers.Contains(p.SupplierName) && p.Total - p.Paid > 0.004m);
+        if (from.HasValue) q = q.Where(p => p.Date >= from.Value.Date);
+        if (to.HasValue) { var end = to.Value.Date.AddDays(1); q = q.Where(p => p.Date < end); }
+        var purchases = await q.ToListAsync();
 
-        return purchases.Where(p => p.Total - p.Paid > 0 || p.PaymentStatus != "Paid").Select(p => new SupplierDueReportItemDto
+        return purchases.Select(p => new SupplierDueReportItemDto
         {
             Reference = p.Reference, Id = p.Id, Supplier = p.SupplierName,
             TotalAmount = p.Total, Paid = p.Paid, Due = p.Total - p.Paid,

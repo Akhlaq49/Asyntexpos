@@ -95,7 +95,7 @@ public class NamingConventionTests
     [Fact]
     public void Embedded_scripts_run_in_dependency_order()
     {
-        Assert.Equal(new[] { "SYST/Procedures.sql", "INVT/Schema.sql", "ACCT/Schema.sql" }, DatabaseSetup.Scripts);
+        Assert.Equal(new[] { "SYST/Procedures.sql", "INVT/Schema.sql", "PRCH/Schema.sql", "ACCT/Schema.sql" }, DatabaseSetup.Scripts);
         var names = typeof(DatabaseSetup).Assembly.GetManifestResourceNames();
         Assert.All(DatabaseSetup.Scripts, s => Assert.Contains(s, names));
     }

@@ -73,6 +73,8 @@ public class CreatePurchaseDto
     public decimal Shipping { get; set; } = 0;
     public decimal Total { get; set; }
     public decimal Paid { get; set; } = 0;
+    /// <summary>How the amount paid now was paid (Cash, Bank Transfer ...)</summary>
+    public string? PaymentMethod { get; set; }
     public string? Notes { get; set; }
     public List<CreatePurchaseItemDto>? Items { get; set; }
 }
@@ -92,6 +94,8 @@ public class UpdatePurchaseDto
     public decimal Shipping { get; set; }
     public decimal Total { get; set; }
     public decimal Paid { get; set; }
+    /// <summary>How a change to the amount paid was paid (Cash, Bank Transfer ...)</summary>
+    public string? PaymentMethod { get; set; }
     public string? Notes { get; set; }
     public List<CreatePurchaseItemDto>? Items { get; set; }
 }

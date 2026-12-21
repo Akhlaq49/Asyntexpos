@@ -279,7 +279,7 @@ public class LedgerReports
                     Count(entry, PurchasePaymentRules.CashPaid(purchasePaid[e.VoucherId].Where(p => p.Date < from)) / total, PurchasePaymentRules.CashPaid(purchasePaid[e.VoucherId]) / total);
                 continue;
             }
-            if (e.VoucherType is VoucherType.SalePayment or VoucherType.PurchasePayment) continue;      // they pay a sale / purchase (above)
+            if (e.VoucherType is VoucherType.SalePayment or VoucherType.PurchasePayment or VoucherType.SupplierPayment) continue;      // they pay a sale / purchase (above; a payment on account through its shares)
 
             var money = Math.Abs(entry.Where(l => IsMoney(l.AccountId)).Sum(l => l.Debit - l.Credit));
             var onAccount = entry.Where(l => IsOnAccount(l.AccountId)).GroupBy(Party).Select(g => (Key: g.Key, Net: g.Sum(l => l.Debit - l.Credit))).Where(g => g.Net != 0).ToList();

@@ -84,6 +84,16 @@ public class BalanceSheetController : ControllerBase
             if (due > 0) payables.Add(new Detail(p.Reference, p.SupplierName, p.Date, due, $"of Rs {p.Total:N2}"));
             else if (due < 0) supplierAdvances.Add(new Detail(p.Reference, p.SupplierName, p.Date, -due, "paid more than the purchase"));
         }
+        // paid on account and not used on a bill by the date
+        var onAccount = await _db.SupplierPayments.Where(p => p.Date < end).Select(p => new { p.Id, p.Reference, p.SupplierName, p.Date, p.Amount }).ToListAsync();
+        var onAccountIds = onAccount.Select(p => p.Id).ToList();
+        var used = (await _db.PurchasePayments.Where(p => p.SupplierPaymentId != null && onAccountIds.Contains(p.SupplierPaymentId.Value) && p.Date < end)
+            .Select(p => new { Id = p.SupplierPaymentId!.Value, p.Amount }).ToListAsync()).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.Sum(p => p.Amount));
+        foreach (var p in onAccount)
+        {
+            var left = Math.Round(p.Amount - used.GetValueOrDefault(p.Id), 2);
+            if (left > 0) supplierAdvances.Add(new Detail(p.Reference, p.SupplierName, p.Date, left, "paid on account, not used on a bill yet"));
+        }
         var prRefunded = await _db.PurchaseReturnRefunds.Where(f => f.Date < end).GroupBy(f => f.PurchaseReturnId)
             .Select(g => new { Id = g.Key, Amount = g.Sum(f => f.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
         var supplierRefundsDue = (await _db.PurchaseReturns.Where(r => r.ReturnDate < end).ToListAsync())
