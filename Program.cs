@@ -103,8 +103,8 @@ builder.Services.AddCors(options =>
                 "https://faizmart.co.uk",
                 "http://faizmart.co.uk",
                 // generic POS frontend
-                "https://pos.asyntexconsultancy.com",
-                "http://pos.asyntexconsultancy.com"
+                "https://Demopos.asyntexconsultancy.com",
+                "http://Demopos.asyntexconsultancy.com"
             )
             .AllowAnyHeader()
             .AllowAnyMethod();
