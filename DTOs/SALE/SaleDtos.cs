@@ -80,6 +80,8 @@ public class CreateSaleItemDto
     public decimal TaxAmount { get; set; }
     public decimal UnitCost { get; set; }
     public decimal TotalCost { get; set; }
+    /// <summary>Phones: the serials / IMEIs sold (optional - otherwise the oldest units in stock are taken)</summary>
+    public List<string>? SerialNumbers { get; set; }
 }
 
 public class CreateSalePaymentDto

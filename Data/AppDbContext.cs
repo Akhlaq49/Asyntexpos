@@ -60,6 +60,8 @@ public class AppDbContext : DbContext
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<ProductPurchasePrice> ProductPurchasePrices => Set<ProductPurchasePrice>();
+    /// <summary>Single phones in stock, each with its serial / IMEI (Mobile Stock In)</summary>
+    public DbSet<DeviceUnit> DeviceUnits => Set<DeviceUnit>();
 
     // Parties (unified: Admin, Manager, User, Customer, Supplier)
     public DbSet<Party> Parties => Set<Party>();
@@ -133,6 +135,17 @@ public class AppDbContext : DbContext
             e.Property(p => p.Price).HasColumnType("decimal(18,2)");
             e.Property(p => p.DiscountValue).HasColumnType("decimal(18,2)");
             e.Property(p => p.ProductType).HasDefaultValue("single");
+        });
+
+        // a phone in stock -> its product (a product with units can't be deleted)
+        modelBuilder.Entity<DeviceUnit>(e =>
+        {
+            e.HasOne(d => d.Product).WithMany().HasForeignKey(d => d.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(d => new { d.TenantId, d.SerialNumber });
+            e.HasIndex(d => new { d.TenantId, d.Imei });
+            e.HasIndex(d => d.PurchaseId);
+            e.HasIndex(d => d.SaleId);
+            e.Property(d => d.Status).HasDefaultValue(DeviceUnitStatus.InStock);
         });
 
         // ProductImage -> Product

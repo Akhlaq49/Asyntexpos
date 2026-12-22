@@ -37,6 +37,8 @@ public class PurchaseDto
     public decimal Due => Total - Paid;
     public string? Notes { get; set; }
     public int? PurchaseOrderId { get; set; }
+    /// <summary>Phones received with Mobile Stock In on this purchase (0 = an ordinary purchase)</summary>
+    public int MobileUnits { get; set; }
     public List<PurchaseItemDto>? Items { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

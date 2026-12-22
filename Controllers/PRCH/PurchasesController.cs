@@ -33,6 +33,9 @@ public class PurchasesController : ControllerBase
                 .ToListAsync();
 
             var purchaseDtos = purchases.Select(p => MapToPurchaseDto(p)).ToList();
+            var phones = await _context.DeviceUnits.Where(u => u.PurchaseId != null)
+                .GroupBy(u => u.PurchaseId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
+            foreach (var d in purchaseDtos) d.MobileUnits = phones.GetValueOrDefault(d.Id);
             return Ok(purchaseDtos);
         }
         catch (Exception ex)
@@ -173,7 +176,11 @@ public class PurchasesController : ControllerBase
                 return NotFound(new { error = "Purchase not found" });
 
             if (purchase.PurchaseOrderId.HasValue)
-                return Conflict(new { error = "This purchase was created by receiving a purchase order. Manage it from Purchase Orders." });
+                return Conflict(new { error = "This purchase was created by receiving a purchase order (no longer used) and can't be edited." });
+
+            // phones received with Mobile Stock In: each line is one phone with its serial / IMEI
+            if (await _context.DeviceUnits.AnyAsync(u => u.PurchaseId == purchase.Id))
+                return Conflict(new { error = "These phones were received with Mobile Stock In, so the purchase can't be edited. Delete it (while the phones are still in stock) and receive them again." });
 
             // goods from this purchase have been sent back: changing it would break the returns' quantities and credits
             var returnRefs = await _context.PurchaseReturns.Where(r => r.PurchaseId == purchase.Id).Select(r => r.Reference).ToListAsync();
@@ -306,12 +313,18 @@ public class PurchasesController : ControllerBase
                 return NotFound(new { error = "Purchase not found" });
 
             if (purchase.PurchaseOrderId.HasValue)
-                return Conflict(new { error = "This purchase was created by receiving a purchase order. Manage it from Purchase Orders." });
+                return Conflict(new { error = "This purchase was created by receiving a purchase order (no longer used) and can't be deleted." });
 
             // goods from this purchase have been sent back: changing it would break the returns' quantities and credits
             var returnRefs = await _context.PurchaseReturns.Where(r => r.PurchaseId == purchase.Id).Select(r => r.Reference).ToListAsync();
             if (returnRefs.Count > 0)
                 return Conflict(new { error = $"Goods from this purchase have been returned ({string.Join(", ", returnRefs)}). Delete the return(s) first." });
+
+            // phones received with Mobile Stock In leave with it - only while none of them is sold
+            var phones = await DeviceUnitService.UnitsOfPurchaseAsync(_context, purchase.Id);
+            if (phones.Any(u => u.Status != DeviceUnitStatus.InStock))
+                return Conflict(new { error = "Some phones from this purchase are already sold or returned, so it can't be deleted." });
+            _context.DeviceUnits.RemoveRange(phones);
 
             // Revert inventory if purchase was Received
             if (purchase.Status == "Received" && purchase.Items != null)

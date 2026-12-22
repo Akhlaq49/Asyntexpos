@@ -39,9 +39,11 @@ public class ProductService : IProductService
             .Include(p => p.Images).Include(p => p.PurchasePriceInfo)
             .ToListAsync();
 
+        var pagedItems = entities.Select(MapToDto).ToList();
+        await AddUnitCountsAsync(pagedItems);
         return new PagedResult<ProductDto>
         {
-            Items = entities.Select(MapToDto).ToList(),
+            Items = pagedItems,
             TotalCount = totalCount,
             Page = query.Page,
             PageSize = query.PageSize
@@ -54,7 +56,9 @@ public class ProductService : IProductService
             .Include(p => p.Images).Include(p => p.PurchasePriceInfo)
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
-        return products.Select(MapToDto).ToList();
+        var list = products.Select(MapToDto).ToList();
+        await AddUnitCountsAsync(list);
+        return list;
     }
 
     public async Task<ProductDto?> GetByIdAsync(int id)
@@ -62,11 +66,46 @@ public class ProductService : IProductService
         var product = await _db.Products
             .Include(p => p.Images).Include(p => p.PurchasePriceInfo)
             .FirstOrDefaultAsync(p => p.Id == id);
-        return product == null ? null : MapToDto(product);
+        if (product == null) return null;
+        var dto = MapToDto(product);
+        await AddUnitCountsAsync(new List<ProductDto> { dto });
+        return dto;
     }
 
+    /// <summary>Phones in stock per product (INVT_DEVC)</summary>
+    private async Task AddUnitCountsAsync(List<ProductDto> products)
+    {
+        var ids = products.Where(p => p.IsMobileDevice).Select(p => int.Parse(p.Id)).ToList();
+        if (ids.Count == 0) return;
+        var counts = await _db.DeviceUnits
+            .Where(u => ids.Contains(u.ProductId) && u.Status == DeviceUnitStatus.InStock)
+            .GroupBy(u => u.ProductId).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count);
+        foreach (var p in products) p.UnitsInStock = counts.GetValueOrDefault(int.Parse(p.Id));
+    }
+
+    /// <summary>The phone specs on the product form (a product that is not a phone keeps none)</summary>
+    internal static void ApplySpecs(Product p, ProductFormModel f)
+    {
+        p.IsMobileDevice = f.IsMobileDevice;
+        p.RamGb = Positive(f.RamGb);
+        p.StorageGb = Positive(f.StorageGb);
+        p.Chipset = Opt(f.Chipset, 150);
+        p.CpuCores = Positive(f.CpuCores);
+        p.OperatingSystem = Opt(f.OperatingSystem, 60);
+        p.DisplaySize = Opt(f.DisplaySize, 60);
+        p.DisplayResolution = Opt(f.DisplayResolution, 40);
+        p.RefreshRateHz = Positive(f.RefreshRateHz);
+        p.RearCamera = Opt(f.RearCamera, 100);
+        p.FrontCamera = Opt(f.FrontCamera, 100);
+        p.BatteryCapacityMah = Positive(f.BatteryCapacityMah);
+        p.Network = Opt(f.Network, 100);
+    }
+
+    private static int? Positive(int? v) => v is > 0 ? v : null;
+
     /// <summary>Optional text field: blank -> NULL, trimmed and cut to the column length</summary>
-    private static string? Opt(string? v, int max) =>
+    internal static string? Opt(string? v, int max) =>
         string.IsNullOrWhiteSpace(v) ? null : (v.Trim().Length > max ? v.Trim()[..max] : v.Trim());
 
     /// <summary>Taxes sent with the product form, amounts calculated on the price</summary>
@@ -102,7 +141,8 @@ public class ProductService : IProductService
             ItemBarcode = form.ItemBarcode,
             Description = form.Description,
             ProductType = string.IsNullOrWhiteSpace(form.ProductType) ? "single" : form.ProductType,
-            Quantity = form.Quantity,
+            // a phone's stock is its units: they are added by Mobile Stock In, one serial / IMEI each
+            Quantity = form.IsMobileDevice ? 0 : form.Quantity,
             Price = form.Price,
             TaxType = form.TaxType,
             Tax = form.TaxesJson != null ? AppliedTaxes.Summary(ProductTaxes(form)) : form.Tax,
@@ -115,6 +155,7 @@ public class ProductService : IProductService
             ManufacturedDate = form.ManufacturedDate,
             ExpiryDate = form.ExpiryDate
         };
+        ApplySpecs(entity, form);
 
         using var transaction = await _db.Database.BeginTransactionAsync();
         try
@@ -202,7 +243,8 @@ public class ProductService : IProductService
             entity.ItemBarcode = form.ItemBarcode ?? entity.ItemBarcode;
             entity.Description = form.Description;
             entity.ProductType = form.ProductType ?? entity.ProductType;
-            entity.Quantity = form.Quantity;
+            // a phone's stock is its units (Mobile Stock In / sales), not typed in
+            if (!entity.IsMobileDevice && !form.IsMobileDevice) entity.Quantity = form.Quantity;
             entity.Price = form.Price;
             entity.TaxType = form.TaxType;
             if (form.TaxesJson != null)
@@ -219,6 +261,7 @@ public class ProductService : IProductService
             entity.Manufacturer = form.Manufacturer ?? entity.Manufacturer;
             entity.ManufacturedDate = form.ManufacturedDate ?? entity.ManufacturedDate;
             entity.ExpiryDate = form.ExpiryDate ?? entity.ExpiryDate;
+            ApplySpecs(entity, form);
             entity.UpdatedAt = DateTime.UtcNow;
 
             if (form.Images != null && form.Images.Count > 0)
@@ -290,6 +333,19 @@ public class ProductService : IProductService
         ManufacturedDate = p.ManufacturedDate ?? "",
         ExpiryDate = p.ExpiryDate ?? "",
         Images = p.Images.Select(i => i.ImagePath).ToArray(),
+        IsMobileDevice = p.IsMobileDevice,
+        RamGb = p.RamGb,
+        StorageGb = p.StorageGb,
+        Chipset = p.Chipset ?? "",
+        CpuCores = p.CpuCores,
+        OperatingSystem = p.OperatingSystem ?? "",
+        DisplaySize = p.DisplaySize ?? "",
+        DisplayResolution = p.DisplayResolution ?? "",
+        RefreshRateHz = p.RefreshRateHz,
+        RearCamera = p.RearCamera ?? "",
+        FrontCamera = p.FrontCamera ?? "",
+        BatteryCapacityMah = p.BatteryCapacityMah,
+        Network = p.Network ?? "",
         CreatedAt = p.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss"),
         UpdatedAt = p.UpdatedAt.ToString("yyyy-MM-ddTHH:mm:ss")
     };

@@ -34,12 +34,17 @@ public class SalesController : ControllerBase
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateSaleDto dto)
-        => Ok(await _service.CreateAsync(dto));
+    {
+        try { return Ok(await _service.CreateAsync(dto)); }
+        catch (BusinessRuleException ex) { return BadRequest(new { message = ex.Message }); }
+    }
 
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, [FromBody] CreateSaleDto dto)
     {
-        var result = await _service.UpdateAsync(id, dto);
+        object? result;
+        try { result = await _service.UpdateAsync(id, dto); }
+        catch (BusinessRuleException ex) { return BadRequest(new { message = ex.Message }); }
         if (result == null) return NotFound();
         return Ok(result);
     }

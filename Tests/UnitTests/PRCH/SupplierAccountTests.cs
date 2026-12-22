@@ -67,8 +67,8 @@ public class SupplierAccountTests
         var newer = Purchase(t.Db, pid, 5, 100, Day.AddDays(1));
         var service = new SupplierAccountService(t.Db);
 
-        await Assert.ThrowsAsync<PurchaseOrderException>(() => service.PayAsync(Pay(1000, to: new() { new() { PurchaseId = newer.Id, Amount = 600 } }), null));
-        await Assert.ThrowsAsync<PurchaseOrderException>(() => service.PayAsync(Pay(100, to: new() { new() { PurchaseId = newer.Id, Amount = 200 } }), null));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => service.PayAsync(Pay(1000, to: new() { new() { PurchaseId = newer.Id, Amount = 600 } }), null));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => service.PayAsync(Pay(100, to: new() { new() { PurchaseId = newer.Id, Amount = 200 } }), null));
 
         await service.PayAsync(Pay(200, to: new() { new() { PurchaseId = newer.Id, Amount = 200 } }), null);
         t.Fresh();
@@ -91,7 +91,7 @@ public class SupplierAccountTests
         t.Fresh();
         Assert.Equal(400, t.Db.Purchases.Single(p => p.Id == bill.Id).Paid);
         Assert.Equal(-400, Balance(t.Db, C.Cash));                        // the money left once, when it was paid
-        await Assert.ThrowsAsync<PurchaseOrderException>(() => new SupplierAccountService(t.Db).ApplyAdvanceAsync("Acme", null));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => new SupplierAccountService(t.Db).ApplyAdvanceAsync("Acme", null));
     }
 
     [Fact]

@@ -47,6 +47,22 @@ public class ProductDto
     public string ManufacturedDate { get; set; } = string.Empty;
     public string ExpiryDate { get; set; } = string.Empty;
     public string[] Images { get; set; } = Array.Empty<string>();
+    /* mobile phone specs (Mobile Stock In reads them from the phone) */
+    public bool IsMobileDevice { get; set; }
+    public int? RamGb { get; set; }
+    public int? StorageGb { get; set; }
+    public string Chipset { get; set; } = string.Empty;
+    public int? CpuCores { get; set; }
+    public string OperatingSystem { get; set; } = string.Empty;
+    public string DisplaySize { get; set; } = string.Empty;
+    public string DisplayResolution { get; set; } = string.Empty;
+    public int? RefreshRateHz { get; set; }
+    public string RearCamera { get; set; } = string.Empty;
+    public string FrontCamera { get; set; } = string.Empty;
+    public int? BatteryCapacityMah { get; set; }
+    public string Network { get; set; } = string.Empty;
+    /// <summary>Phones of this product in stock (single units with serial / IMEI)</summary>
+    public int UnitsInStock { get; set; }
     public string CreatedAt { get; set; } = string.Empty;
     public string UpdatedAt { get; set; } = string.Empty;
 }

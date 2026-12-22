@@ -34,7 +34,7 @@ builder.Services.AddScoped<IRolePermissionService, RolePermissionService>();
 builder.Services.AddScoped<IBrandService, BrandService>();
 builder.Services.AddScoped<IUnitService, UnitService>();
 builder.Services.AddScoped<IWarrantyService, WarrantyService>();
-builder.Services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+builder.Services.AddScoped<IDeviceUnitService, DeviceUnitService>();   // Mobile Stock In (phones by serial / IMEI)
 builder.Services.AddScoped<ISaleService, SaleService>();
 builder.Services.AddScoped<ISalesReturnService, SalesReturnService>();
 builder.Services.AddScoped<IReportService, ReportService>();
@@ -102,6 +102,9 @@ builder.Services.AddCors(options =>
                 "http://OneTouchAutomationPOS.asyntexconsultancy.com",
                 "https://faizmart.co.uk",
                 "http://faizmart.co.uk",
+                // Nova Mobiles frontend (reading phones by USB needs the https one)
+                "https://NovaMobiles.aanduwholesellerllc.com",
+                "http://NovaMobiles.aanduwholesellerllc.com",
                 // generic POS frontend
                 "https://Demopos.asyntexconsultancy.com",
                 "http://Demopos.asyntexconsultancy.com"

@@ -54,7 +54,7 @@ public class ProductsController : ControllerBase
         try { (success, error) = await _service.DeleteAsync(id); }
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
         {
-            return Conflict(new { message = "This product is on a purchase order, so it can't be deleted. Remove it from the purchase order first." });
+            return Conflict(new { message = "This product is still used (phones received into stock, or an old purchase order), so it can't be deleted." });
         }
         if (error != null) return Conflict(new { message = error });
         if (!success) return NotFound();
@@ -92,4 +92,18 @@ public class ProductFormModel
     public string? ManufacturedDate { get; set; }
     public string? ExpiryDate { get; set; }
     public List<IFormFile>? Images { get; set; }
+    /* mobile phone specs (blank = not a phone / not known) */
+    public bool IsMobileDevice { get; set; }
+    public int? RamGb { get; set; }
+    public int? StorageGb { get; set; }
+    public string? Chipset { get; set; }
+    public int? CpuCores { get; set; }
+    public string? OperatingSystem { get; set; }
+    public string? DisplaySize { get; set; }
+    public string? DisplayResolution { get; set; }
+    public int? RefreshRateHz { get; set; }
+    public string? RearCamera { get; set; }
+    public string? FrontCamera { get; set; }
+    public int? BatteryCapacityMah { get; set; }
+    public string? Network { get; set; }
 }

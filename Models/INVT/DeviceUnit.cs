@@ -1,0 +1,106 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace ReactPosApi.Models;
+
+/// <summary>
+/// One physical phone in stock (INVT_DEVC). It is received by Mobile Stock In: the phone is connected over USB, its
+/// details are read from it, and the unit is added to its product (Brand + Model + RAM + Storage) with a Received
+/// purchase. A sale of the product takes units in the order they arrived (Services/INVT/DeviceUnitService.cs).
+/// </summary>
+public class DeviceUnit : ITenantEntity
+{
+    [Key]
+    public int Id { get; set; }
+
+    public int TenantId { get; set; }
+
+    public int ProductId { get; set; }
+
+    [MaxLength(100)]
+    public string? SerialNumber { get; set; }
+
+    [MaxLength(20)]
+    public string? Imei { get; set; }
+
+    [MaxLength(20)]
+    public string? Imei2 { get; set; }
+
+    [MaxLength(100)]
+    public string? Color { get; set; }
+
+    /// <summary>New, Used, Refurbished</summary>
+    [MaxLength(20)]
+    public string Condition { get; set; } = DeviceUnitCondition.New;
+
+    /// <summary>InStock, Sold, Returned</summary>
+    [MaxLength(20)]
+    public string Status { get; set; } = DeviceUnitStatus.InStock;
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal PurchaseCost { get; set; }
+
+    [MaxLength(150)]
+    public string? SupplierName { get; set; }
+
+    /// <summary>The Received purchase this unit arrived with</summary>
+    public int? PurchaseId { get; set; }
+
+    /// <summary>Its line on that purchase (one line per phone): a purchase return of the line returns this phone</summary>
+    public int? PurchaseItemId { get; set; }
+
+    /// <summary>Set while the unit is sold</summary>
+    public int? SaleId { get; set; }
+
+    public DateTime? SoldAt { get; set; }
+
+    /* ---- what the phone reported when it was received ---- */
+
+    [Column(TypeName = "decimal(5,1)")]
+    public decimal? BatteryHealthPercent { get; set; }
+
+    public int? BatteryCycleCount { get; set; }
+
+    [MaxLength(60)]
+    public string? OsVersion { get; set; }
+
+    [MaxLength(150)]
+    public string? BuildNumber { get; set; }
+
+    [MaxLength(20)]
+    public string? SecurityPatch { get; set; }
+
+    /// <summary>The USB serial of the phone it was read from</summary>
+    [MaxLength(128)]
+    public string? UsbDeviceId { get; set; }
+
+    /// <summary>Everything read from the phone (JSON), kept as it was on the day it was received</summary>
+    public string? SpecsJson { get; set; }
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
+    public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
+
+    [MaxLength(150)]
+    public string? CreatedBy { get; set; }
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public Product? Product { get; set; }
+}
+
+public static class DeviceUnitStatus
+{
+    public const string InStock = "InStock";
+    public const string Sold = "Sold";
+    public const string Returned = "Returned";
+}
+
+public static class DeviceUnitCondition
+{
+    public const string New = "New";
+    public const string Used = "Used";
+    public const string Refurbished = "Refurbished";
+    public static readonly string[] All = { New, Used, Refurbished };
+}

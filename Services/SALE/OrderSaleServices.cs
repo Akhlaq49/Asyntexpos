@@ -106,6 +106,8 @@ public class SaleService : ISaleService
             }
 
             await _db.SaveChangesAsync();
+            // phones: the units sold (chosen serials / IMEIs, else the oldest in stock)
+            await DeviceUnitService.SyncSaleAsync(_db, sale.Id, SaleLines(dto), sale.SaleDate);
             await transaction.CommitAsync();
             return new { sale.Id, sale.Reference };
         }
@@ -157,6 +159,7 @@ public class SaleService : ISaleService
             }
 
             await _db.SaveChangesAsync();
+            await DeviceUnitService.SyncSaleAsync(_db, sale.Id, SaleLines(dto), DateTime.UtcNow);
             await transaction.CommitAsync();
             return new { sale.Id };
         }
@@ -185,6 +188,7 @@ public class SaleService : ISaleService
 
             _db.Sales.Remove(sale);
             await _db.SaveChangesAsync();
+            await DeviceUnitService.ReleaseSaleAsync(_db, sale.Id);   // its phones are in stock again
             await transaction.CommitAsync();
             return true;
         }
@@ -194,6 +198,9 @@ public class SaleService : ISaleService
             throw;
         }
     }
+
+    private static IEnumerable<(int, int, IEnumerable<string>?)> SaleLines(CreateSaleDto dto) =>
+        dto.Items.Select(i => (i.ProductId, i.Quantity, (IEnumerable<string>?)i.SerialNumbers));
 
     public async Task<List<SalePaymentDto>?> GetPaymentsAsync(int saleId)
     {

@@ -80,6 +80,43 @@ public class Product : ITenantEntity
     [MaxLength(50)]
     public string? ExpiryDate { get; set; }
 
+    /* ---- mobile phone specs (read from the phone over USB by Mobile Stock In, or typed in) ---- */
+
+    /// <summary>A phone: its stock is made of single units, each with its own serial / IMEI (INVT_DEVC)</summary>
+    public bool IsMobileDevice { get; set; }
+
+    public int? RamGb { get; set; }
+
+    public int? StorageGb { get; set; }
+
+    [MaxLength(150)]
+    public string? Chipset { get; set; }
+
+    public int? CpuCores { get; set; }
+
+    /// <summary>"Android 15", "iOS 18.1"</summary>
+    [MaxLength(60)]
+    public string? OperatingSystem { get; set; }
+
+    [MaxLength(60)]
+    public string? DisplaySize { get; set; }
+
+    [MaxLength(40)]
+    public string? DisplayResolution { get; set; }
+
+    public int? RefreshRateHz { get; set; }
+
+    [MaxLength(100)]
+    public string? RearCamera { get; set; }
+
+    [MaxLength(100)]
+    public string? FrontCamera { get; set; }
+
+    public int? BatteryCapacityMah { get; set; }
+
+    [MaxLength(100)]
+    public string? Network { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

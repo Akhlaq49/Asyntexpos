@@ -51,7 +51,7 @@ public class SupplierPaymentsController : ControllerBase
             var result = await action();
             return result == null ? NotFound() : Ok(result);
         }
-        catch (PurchaseOrderException ex)
+        catch (BusinessRuleException ex)
         {
             return BadRequest(new { message = ex.Message });
         }

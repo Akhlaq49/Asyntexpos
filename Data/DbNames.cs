@@ -21,7 +21,8 @@ public static class DbNames
     public const string PrtyMast = "PRTY_MAST";
     // ── INVT inventory ──
     public const string InvtProd = "INVT_PROD", InvtPimg = "INVT_PIMG", InvtCatg = "INVT_CATG", InvtBrnd = "INVT_BRND",
-        InvtUnit = "INVT_UNIT", InvtWrnt = "INVT_WRNT", InvtStck = "INVT_STCK", InvtPprc = "INVT_PPRC";
+        InvtUnit = "INVT_UNIT", InvtWrnt = "INVT_WRNT", InvtStck = "INVT_STCK", InvtPprc = "INVT_PPRC",
+        InvtDevc = "INVT_DEVC";
     // ── SALE sales ──
     public const string SaleHead = "SALE_HEAD", SaleItem = "SALE_ITEM", SalePymt = "SALE_PYMT", SaleRtrn = "SALE_RTRN",
         SaleRtit = "SALE_RTIT";
@@ -45,6 +46,7 @@ public static class DbNames
         [typeof(Party)] = PrtyMast,
         [typeof(Product)] = InvtProd, [typeof(ProductImage)] = InvtPimg, [typeof(Category)] = InvtCatg, [typeof(Brand)] = InvtBrnd,
         [typeof(Unit)] = InvtUnit, [typeof(Warranty)] = InvtWrnt, [typeof(StockEntry)] = InvtStck, [typeof(ProductPurchasePrice)] = InvtPprc,
+        [typeof(DeviceUnit)] = InvtDevc,
         [typeof(Sale)] = SaleHead, [typeof(SaleItem)] = SaleItem, [typeof(SalePayment)] = SalePymt, [typeof(SalesReturn)] = SaleRtrn,
         [typeof(SalesReturnItem)] = SaleRtit,
         [typeof(Purchase)] = PrchHead, [typeof(PurchaseItem)] = PrchItem, [typeof(PurchasePayment)] = PrchPymt, [typeof(PurchaseOrder)] = PrchOrdr,

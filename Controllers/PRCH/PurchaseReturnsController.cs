@@ -136,6 +136,11 @@ public class PurchaseReturnsController : ControllerBase
             foreach (var i in items)
                 if (i.ProductId != null && products.TryGetValue(i.ProductId.Value, out var p)) { p.Quantity -= i.Quantity; p.UpdatedAt = DateTime.UtcNow; }
 
+            // phones received with Mobile Stock In: the returned units leave stock too
+            await _db.SaveChangesAsync();
+            await DeviceUnitService.MarkReturnedAsync(_db, purchase.Id,
+                items.Select(i => (i.PurchaseItemId, i.ProductId, i.Quantity)), $"Returned to supplier ({entity.Reference})");
+
             // the credit lowers what is owed on the purchase
             if (credit > 0)
             {
@@ -151,6 +156,11 @@ public class PurchaseReturnsController : ControllerBase
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
             return Ok(ToDto(entity));
+        }
+        catch (BusinessRuleException ex)
+        {
+            await transaction.RollbackAsync();
+            return BadRequest(new { message = ex.Message });
         }
         catch
         {
@@ -198,6 +208,8 @@ public class PurchaseReturnsController : ControllerBase
             _db.PurchasePayments.RemoveRange(credits);
             _db.PurchaseReturns.Remove(r);
             await _db.SaveChangesAsync();
+            // phones sent back with it are in stock again
+            await DeviceUnitService.UndoReturnAsync(_db, r.PurchaseId, r.Items.Select(i => (i.PurchaseItemId, i.ProductId, i.Quantity)));
             var purchase = await _db.Purchases.FirstOrDefaultAsync(p => p.Id == r.PurchaseId);
             if (purchase != null && credits.Count > 0) { await RecalculatePaidAsync(purchase); await _db.SaveChangesAsync(); }
             await transaction.CommitAsync();

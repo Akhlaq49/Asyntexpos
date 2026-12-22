@@ -122,15 +122,15 @@ public class SupplierAccountService
         if (dto.SupplierId.HasValue)
         {
             var party = await _db.Parties.FirstOrDefaultAsync(p => p.Id == dto.SupplierId.Value && p.Role == "Supplier")
-                ?? throw new PurchaseOrderException("The selected supplier no longer exists.");
+                ?? throw new BusinessRuleException("The selected supplier no longer exists.");
             name = party.FullName.Trim();
         }
-        if (name == "") throw new PurchaseOrderException("Select a supplier.");
-        if (TransactionsController.InternalSuppliers.Contains(name)) throw new PurchaseOrderException($"\"{name}\" is not a supplier that can be paid.");
+        if (name == "") throw new BusinessRuleException("Select a supplier.");
+        if (TransactionsController.InternalSuppliers.Contains(name)) throw new BusinessRuleException($"\"{name}\" is not a supplier that can be paid.");
         var amount = Math.Round(dto.Amount, 2);
-        if (amount <= 0) throw new PurchaseOrderException("Enter an amount greater than 0.");
+        if (amount <= 0) throw new BusinessRuleException("Enter an amount greater than 0.");
         var method = string.IsNullOrWhiteSpace(dto.Method) ? "Cash" : Cut(dto.Method.Trim(), 30);
-        if (method == PurchasePaymentRules.ReturnCredit) throw new PurchaseOrderException("Choose how the money was paid.");
+        if (method == PurchasePaymentRules.ReturnCredit) throw new BusinessRuleException("Choose how the money was paid.");
         var date = dto.Date ?? DateTime.UtcNow;
 
         var bills = await BillsOfAsync(name);
@@ -160,8 +160,8 @@ public class SupplierAccountService
             .Where(p => Key(p.SupplierName) == Key(name)).OrderBy(p => p.Date).ThenBy(p => p.Id).ToList();
         var unallocated = await UnallocatedAsync(payments.Select(p => p.Id));
         var bills = await BillsOfAsync(name);
-        if (payments.All(p => unallocated.GetValueOrDefault(p.Id) <= 0)) throw new PurchaseOrderException($"{name} has no advance left to use.");
-        if (bills.All(b => b.Total - b.Paid <= 0.004m)) throw new PurchaseOrderException($"{name} has no unpaid bills.");
+        if (payments.All(p => unallocated.GetValueOrDefault(p.Id) <= 0)) throw new BusinessRuleException($"{name} has no advance left to use.");
+        if (bills.All(b => b.Total - b.Paid <= 0.004m)) throw new BusinessRuleException($"{name} has no unpaid bills.");
 
         using var transaction = _db.Database.CurrentTransaction == null ? await _db.Database.BeginTransactionAsync() : null;
         foreach (var payment in payments)
@@ -202,15 +202,15 @@ public class SupplierAccountService
             foreach (var c in chosen.Where(c => c.Amount != 0))
             {
                 var bill = bills.FirstOrDefault(b => b.Id == c.PurchaseId)
-                    ?? throw new PurchaseOrderException("One of the chosen bills is not an unpaid bill of this supplier.");
+                    ?? throw new BusinessRuleException("One of the chosen bills is not an unpaid bill of this supplier.");
                 var share = Math.Round(c.Amount, 2);
                 var due = Math.Round(bill.Total - bill.Paid, 2);
-                if (share < 0) throw new PurchaseOrderException($"{bill.Reference}: the amount can't be negative.");
-                if (share > due) throw new PurchaseOrderException($"{bill.Reference}: only Rs {due:N2} is due, but Rs {share:N2} was put on it.");
+                if (share < 0) throw new BusinessRuleException($"{bill.Reference}: the amount can't be negative.");
+                if (share > due) throw new BusinessRuleException($"{bill.Reference}: only Rs {due:N2} is due, but Rs {share:N2} was put on it.");
                 plan.Add((bill, share));
             }
-            if (plan.GroupBy(p => p.Item1.Id).Any(g => g.Count() > 1)) throw new PurchaseOrderException("Each bill can only be chosen once.");
-            if (plan.Sum(p => p.Item2) > amount) throw new PurchaseOrderException($"The amounts put on bills (Rs {plan.Sum(p => p.Item2):N2}) are more than the payment (Rs {amount:N2}).");
+            if (plan.GroupBy(p => p.Item1.Id).Any(g => g.Count() > 1)) throw new BusinessRuleException("Each bill can only be chosen once.");
+            if (plan.Sum(p => p.Item2) > amount) throw new BusinessRuleException($"The amounts put on bills (Rs {plan.Sum(p => p.Item2):N2}) are more than the payment (Rs {amount:N2}).");
             return plan;
         }
         var left = amount;
