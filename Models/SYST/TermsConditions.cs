@@ -57,7 +57,7 @@ Quote Validity is One month.
 - Brand warranty claims are subject to product availability at the factory. If an item has been discontinued or is no longer in stock, it will be replaced with the current or equivalent version.
 The following shall not be covered in warranty scope / claim:
 - For those beyond the change or warranty period.
-- Without getting the permission of One Touch, change its inherent structure circuit privately or dismantle or modify without authorization.
+- Without getting the permission of NovaPhonesBWP, change its inherent structure circuit privately or dismantle or modify without authorization.
 - Product damage caused by accident, human abuse/misuse, such as output short circuit, high-voltage input from power sources (WAPDA, UPS generator, or solar systems), overload, high temperature, water inflow, mechanical damage, broken, serious oxidation or rust etc.
 - No warranty of consumable items, like batteries of cell.
 - Damage caused by transportation loading and unloading on the way to return for repair.
@@ -67,7 +67,7 @@ The following shall not be covered in warranty scope / claim:
 - Only those malfunctioning items that do not perform accurate functions would be rectified first; if it cannot be repaired, the item shall be replaced.
 - Those products that are burnt by low/high voltages, damaged, or broken would not be reflected in the warranty claim.
 7: Force Majeure
-- In no event shall the One Touch Automation (Pvt) Ltd be responsible or liable for any failure or delay in the performance hereunder arising out of or caused by, strikes, acts of war or terrorism, civil or military disturbances, delayed by Pakistan Customs, nuclear or natural catastrophes or acts of God.
+- In no event shall NovaPhonesBWP be responsible or liable for any failure or delay in the performance hereunder arising out of or caused by, strikes, acts of war or terrorism, civil or military disturbances, delayed by Pakistan Customs, nuclear or natural catastrophes or acts of God.
 Acknowledgment
 I hereby acknowledge that I have read & understood the terms and conditions mentioned above and I agree to all the terms.
 Customer Signature: ______________________

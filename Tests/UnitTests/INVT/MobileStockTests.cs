@@ -58,6 +58,75 @@ public class MobileStockTests
         AssertAllBalanced(t.Db);
     }
 
+    private static ReceiveMobileUnitDto Iphone(string serial, string? pta) => new()
+    {
+        SerialNumber = serial, PurchasePrice = 150000, SalePrice = 175000, Color = "Sierra Blue", PtaStatus = pta,
+        Specs = new MobileSpecsDto { Brand = "Apple", Model = "iPhone 13 Pro", StorageGb = 256 },
+    };
+
+    [Theory]
+    [InlineData("PTA", "PTA")]
+    [InlineData("non pta", "Non-PTA")]
+    [InlineData("Non-PTA", "Non-PTA")]
+    [InlineData("jv", "JV")]
+    public async Task An_iphone_keeps_its_PTA_status(string given, string kept)
+    {
+        using var t = new TestDb();
+        await new DeviceUnitService(t.Db).ReceiveAsync(Receive(Iphone("F2LX1", given), Phone("SN1")), null);
+        t.Fresh();
+        var unit = t.Db.DeviceUnits.Single(u => u.SerialNumber == "F2LX1");
+        Assert.Equal(kept, unit.PtaStatus);
+        // an Android phone has none
+        Assert.Null(t.Db.DeviceUnits.Single(u => u.SerialNumber == "SN1").PtaStatus);
+        Assert.Equal(kept, (await new DeviceUnitService(t.Db).ListAsync(null, null, null)).Single(u => u.SerialNumber == "F2LX1").PtaStatus);
+    }
+
+    [Fact]
+    public async Task An_iphone_goes_to_the_product_of_its_model_and_storage_whatever_RAM_was_typed_before()
+    {
+        using var t = new TestDb();
+        // a product made before, with a RAM typed by hand
+        t.Db.Products.Add(new Product { ProductName = "Apple iPhone 13 Pro 256GB", Brand = "Apple", Model = "iPhone 13 Pro", RamGb = 6, StorageGb = 256, IsMobileDevice = true, ProductType = "single", Price = 1 });
+        await t.Db.SaveChangesAsync();
+        var service = new DeviceUnitService(t.Db);
+        Assert.NotNull(await service.MatchAsync("Apple", "iPhone 13 Pro", null, 256));
+
+        var phone = Iphone("F2LX1", "PTA");
+        var typedRam = Iphone("F2LX2", "JV");
+        typedRam.Specs.RamGb = 8;
+        var receipt = await service.ReceiveAsync(Receive(phone, typedRam), null);
+
+        t.Fresh();
+        var product = t.Db.Products.Single();
+        Assert.Empty(receipt.ProductsCreated);
+        Assert.Equal(2, t.Db.DeviceUnits.Count(u => u.ProductId == product.Id));
+        Assert.Equal(6, product.RamGb);
+    }
+
+    [Fact]
+    public async Task A_new_iphone_product_has_no_RAM_in_its_name()
+    {
+        using var t = new TestDb();
+        var phone = Iphone("F2LX1", "Non-PTA");
+        phone.Specs.RamGb = 6;
+        var receipt = await new DeviceUnitService(t.Db).ReceiveAsync(Receive(phone), null);
+        Assert.Equal(new[] { "Apple iPhone 13 Pro 256GB" }, receipt.ProductsCreated);
+        t.Fresh();
+        Assert.Null(t.Db.Products.Single().RamGb);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Unlocked")]
+    public async Task An_iphone_without_a_PTA_status_or_with_another_one_is_refused(string? pta)
+    {
+        using var t = new TestDb();
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => new DeviceUnitService(t.Db).ReceiveAsync(Receive(Iphone("F2LX1", pta)), null));
+        Assert.Contains("PTA", ex.Message);
+        Assert.Empty(t.Db.DeviceUnits);
+    }
+
     [Fact]
     public async Task The_same_model_goes_to_the_same_product_and_other_storage_to_a_new_one()
     {

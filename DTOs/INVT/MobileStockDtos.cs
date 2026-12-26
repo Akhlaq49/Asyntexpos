@@ -50,6 +50,8 @@ public class ReceiveMobileUnitDto
     public string? OsVersion { get; set; }
     public string? BuildNumber { get; set; }
     public string? SecurityPatch { get; set; }
+    /// <summary>For an iPhone (needed): PTA, Non-PTA or JV</summary>
+    public string? PtaStatus { get; set; }
     public string? UsbDeviceId { get; set; }
     /// <summary>Everything read from the phone (JSON), kept with the unit</summary>
     public string? SpecsJson { get; set; }
@@ -99,6 +101,8 @@ public class DeviceUnitDto
     public string? OsVersion { get; set; }
     public string? BuildNumber { get; set; }
     public string? SecurityPatch { get; set; }
+    /// <summary>For an iPhone: PTA, Non-PTA or JV</summary>
+    public string? PtaStatus { get; set; }
     public string? Notes { get; set; }
     public DateTime ReceivedAt { get; set; }
     public string? CreatedBy { get; set; }

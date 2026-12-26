@@ -117,6 +117,14 @@ public class Product : ITenantEntity
     [MaxLength(100)]
     public string? Network { get; set; }
 
+    /* ---- public website (api/storefront): chosen on Inventory > Website Products ---- */
+
+    /// <summary>Listed on the shop's website while it is in stock. Off until someone picks it.</summary>
+    public bool ShowOnWebsite { get; set; }
+
+    /// <summary>The website shows its price; off: "Ask for price" on WhatsApp</summary>
+    public bool ShowPriceOnWebsite { get; set; } = true;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

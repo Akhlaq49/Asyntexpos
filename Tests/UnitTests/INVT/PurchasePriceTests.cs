@@ -6,7 +6,7 @@ using Xunit;
 
 namespace ReactPosApi.UnitTests.INVT;
 
-/// <summary>Inventory > Sale Prices: purchase price from the latest received purchase, sale price set by people,
+/// <summary>Purchase price from the latest received purchase, sale price set on the product / at stock in,
 /// profit = sale - purchase (INVT_PPRC, Services/INVT/PurchasePriceService.cs)</summary>
 public class PurchasePriceTests
 {
@@ -85,30 +85,6 @@ public class PurchasePriceTests
     }
 
     [Fact]
-    public async Task Saving_a_sale_price_changes_the_product_price_and_the_profit()
-    {
-        using var t = new TestDb();
-        var a = Product(t, "Soap", 150);
-        Seed.Purchase(t.Db, a, 10, 100, Seed.Day);
-        await PurchasePriceService.SaveSalePricesAsync(t.Fresh(), new[] { new PurchasePriceService.SaleChange(a, 135) });
-        Assert.Equal(135, t.Fresh().Products.Single(p => p.Id == a).Price);
-        var row = await RowOf(t, a);
-        Assert.Equal(100, row.PurchasePrice);          // still the purchase
-        Assert.Equal(35, row.Profit);
-    }
-
-    [Fact]
-    public async Task A_new_sale_price_moves_the_cost_of_a_product_not_bought_yet()
-    {
-        using var t = new TestDb();
-        var a = Product(t, "Soap", 150);
-        await PurchasePriceService.SaveSalePricesAsync(t.Fresh(), new[] { new PurchasePriceService.SaleChange(a, 180) });
-        var row = await RowOf(t, a);
-        Assert.Equal(180, row.PurchasePrice);
-        Assert.Equal(0, row.Profit);
-    }
-
-    [Fact]
     public async Task A_cost_typed_for_a_new_product_is_kept_until_it_is_bought()
     {
         using var t = new TestDb();
@@ -124,7 +100,6 @@ public class PurchasePriceTests
     {
         using var t = new TestDb();
         var a = Product(t, "Soap", 150);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => PurchasePriceService.SaveSalePricesAsync(t.Db, new[] { new PurchasePriceService.SaleChange(a, -1) }));
         await Assert.ThrowsAsync<InvalidOperationException>(() => PurchasePriceService.SaveAsync(t.Db, new[] { new PurchasePriceService.Change(a, -1) }, "x"));
     }
 
@@ -134,7 +109,6 @@ public class PurchasePriceTests
         using var t = new TestDb();
         var a = Product(t, "Soap", 150);
         using var other = t.Create(t.TenantId + 1000);
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => PurchasePriceService.SaveSalePricesAsync(other, new[] { new PurchasePriceService.SaleChange(a, 5) }));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => PurchasePriceService.SaveAsync(other, new[] { new PurchasePriceService.Change(a, 5) }, "x"));
     }
 

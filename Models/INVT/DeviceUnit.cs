@@ -70,6 +70,10 @@ public class DeviceUnit : ITenantEntity
     [MaxLength(20)]
     public string? SecurityPatch { get; set; }
 
+    /// <summary>For an iPhone, whether it is registered with the PTA: PTA, Non-PTA or JV (see DeviceUnitPta)</summary>
+    [MaxLength(20)]
+    public string? PtaStatus { get; set; }
+
     /// <summary>The USB serial of the phone it was read from</summary>
     [MaxLength(128)]
     public string? UsbDeviceId { get; set; }
@@ -95,6 +99,18 @@ public static class DeviceUnitStatus
     public const string InStock = "InStock";
     public const string Sold = "Sold";
     public const string Returned = "Returned";
+}
+
+/// <summary>
+/// The PTA status of an iPhone: PTA (registered, works with a Pakistani SIM), Non-PTA (not registered) or JV (a phone
+/// with a SIM jacket or a locked network, sold as such)
+/// </summary>
+public static class DeviceUnitPta
+{
+    public const string Pta = "PTA";
+    public const string NonPta = "Non-PTA";
+    public const string Jv = "JV";
+    public static readonly string[] All = { Pta, NonPta, Jv };
 }
 
 public static class DeviceUnitCondition

@@ -141,9 +141,10 @@ public class ProductService : IProductService
             ItemBarcode = form.ItemBarcode,
             Description = form.Description,
             ProductType = string.IsNullOrWhiteSpace(form.ProductType) ? "single" : form.ProductType,
-            // a phone's stock is its units: they are added by Mobile Stock In, one serial / IMEI each
-            Quantity = form.IsMobileDevice ? 0 : form.Quantity,
-            Price = form.Price,
+            // a new product starts with no stock: phones come in through Mobile Stock In and everything else through
+            // Accessories Stock In, so each delivery has its real cost, supplier and payment
+            Quantity = 0,
+            Price = 0,   // the sale price is set at Stock In, together with the purchase price
             TaxType = form.TaxType,
             Tax = form.TaxesJson != null ? AppliedTaxes.Summary(ProductTaxes(form)) : form.Tax,
             TaxesJson = form.TaxesJson != null ? AppliedTaxes.Serialize(ProductTaxes(form)) : null,
@@ -162,37 +163,6 @@ public class ProductService : IProductService
         {
             _db.Products.Add(entity);
             await _db.SaveChangesAsync();
-
-            // Opening stock entered with the product counts as a purchase (dashboard "Total Purchase"),
-            // not an expense. The product already holds this quantity, so stock is NOT added again here.
-            if (entity.Quantity > 0 && entity.Price > 0)
-            {
-                var openingTotal = entity.Quantity * entity.Price;
-                _db.Purchases.Add(new Purchase
-                {
-                    SupplierName = "Opening Stock",
-                    Reference = entity.SKU ?? $"OPEN-{entity.Id}",
-                    Date = DateTime.UtcNow,
-                    Status = "Received",
-                    PaymentStatus = "Paid",
-                    Total = openingTotal,
-                    Paid = openingTotal,
-                    Notes = $"Opening stock for {entity.ProductName}",
-                    Items = new List<PurchaseItem>
-                    {
-                        new()
-                        {
-                            ProductId = entity.Id,
-                            ProductName = entity.ProductName,
-                            Quantity = entity.Quantity,
-                            PurchasePrice = entity.Price,
-                            UnitCost = entity.Price,
-                            TotalCost = openingTotal
-                        }
-                    }
-                });
-                await _db.SaveChangesAsync();
-            }
 
             if (form.Images != null && form.Images.Count > 0)
             {
@@ -243,8 +213,7 @@ public class ProductService : IProductService
             entity.ItemBarcode = form.ItemBarcode ?? entity.ItemBarcode;
             entity.Description = form.Description;
             entity.ProductType = form.ProductType ?? entity.ProductType;
-            // a phone's stock is its units (Mobile Stock In / sales), not typed in
-            if (!entity.IsMobileDevice && !form.IsMobileDevice) entity.Quantity = form.Quantity;
+            // the stock count is never typed in: it changes only with Stock In, sales and returns
             entity.Price = form.Price;
             entity.TaxType = form.TaxType;
             if (form.TaxesJson != null)
@@ -322,6 +291,7 @@ public class ProductService : IProductService
         Quantity = p.Quantity,
         Price = p.Price,
         PurchasePrice = p.PurchasePriceInfo?.PurchasePrice ?? PurchasePriceService.StartingPrice(p.Price),
+        PurchasePriceSet = p.PurchasePriceInfo != null && PurchasePriceService.IsSet(p.PurchasePriceInfo),
         TaxType = p.TaxType ?? "",
         Tax = p.Tax ?? "",
         Taxes = AppliedTaxes.Parse(p.TaxesJson),

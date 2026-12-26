@@ -29,7 +29,13 @@ public class DeviceUnitService : IDeviceUnitService
     private static readonly Regex ImeiPattern = new(@"^\d{14,16}$", RegexOptions.Compiled);
 
     private readonly AppDbContext _db;
-    public DeviceUnitService(AppDbContext db) => _db = db;
+    /// <summary>The POS frontend's address: iPhone pictures are there (ProductCatalog:ImageBaseUrl)</summary>
+    private readonly string? _imageBaseUrl;
+    public DeviceUnitService(AppDbContext db, IConfiguration? config = null)
+    {
+        _db = db;
+        _imageBaseUrl = config?["ProductCatalog:ImageBaseUrl"];
+    }
 
     // ─────────────── receive ───────────────
 
@@ -62,6 +68,8 @@ public class DeviceUnitService : IDeviceUnitService
         }
         await EnsureLookupsAsync(products);
         await _db.SaveChangesAsync();
+        // an iPhone whose product has no picture gets its model's (Services/INVT/PhoneImageCatalog.cs)
+        if (await PhoneImageCatalog.AttachAsync(_db, products, _imageBaseUrl) > 0) await _db.SaveChangesAsync();
 
         var total = Math.Round(units.Sum(u => u.Cost), 2);
         var purchase = new Purchase
@@ -118,6 +126,7 @@ public class DeviceUnitService : IDeviceUnitService
             OsVersion = Cut(u.Source.OsVersion, 60),
             BuildNumber = Cut(u.Source.BuildNumber, 150),
             SecurityPatch = Cut(u.Source.SecurityPatch, 20),
+            PtaStatus = u.PtaStatus,
             UsbDeviceId = Cut(u.Source.UsbDeviceId, 128),
             SpecsJson = u.Source.SpecsJson is { Length: > 0 and <= 200_000 } ? u.Source.SpecsJson : null,
             Notes = Cut(u.Source.Notes, 500),
@@ -155,6 +164,7 @@ public class DeviceUnitService : IDeviceUnitService
         public string? Imei2 { get; init; }
         public string? Color { get; init; }
         public required string Condition { get; init; }
+        public string? PtaStatus { get; init; }
         public decimal Cost { get; init; }
         public decimal? SalePrice { get; init; }
         public required string Label { get; init; }
@@ -177,12 +187,27 @@ public class DeviceUnitService : IDeviceUnitService
         var specs = u.Specs ?? new MobileSpecsDto();
         if (u.ProductId == null && Cut(specs.Model, 150) == null && Cut(specs.ProductName, 300) == null)
             throw new BusinessRuleException($"{label}: choose the product, or give its model.");
+        var pta = PtaStatus(u.PtaStatus)
+            ?? (string.IsNullOrWhiteSpace(u.PtaStatus) ? null : throw new BusinessRuleException($"{label}: the PTA status must be PTA, Non-PTA or JV."));
+        if (pta == null && IsIphone(specs)) throw new BusinessRuleException($"{label}: choose whether this iPhone is PTA, Non-PTA or JV.");
         return new Incoming
         {
             Source = u, Specs = specs, Serial = serial, Imei = imei, Imei2 = imei2, Color = Cut(u.Color, 100),
-            Condition = condition, Cost = Math.Round(u.PurchasePrice, 2), SalePrice = u.SalePrice, Label = label,
+            Condition = condition, PtaStatus = pta, Cost = Math.Round(u.PurchasePrice, 2), SalePrice = u.SalePrice, Label = label,
         };
     }
+
+    /// <summary>"PTA", "Non-PTA" or "JV" as written ("non pta", "NonPTA", "jv" ...), or null</summary>
+    public static string? PtaStatus(string? value)
+    {
+        var v = new string((value ?? "").Where(char.IsLetter).ToArray()).ToUpperInvariant();
+        return v switch { "PTA" or "PTAAPPROVED" => DeviceUnitPta.Pta, "NONPTA" => DeviceUnitPta.NonPta, "JV" => DeviceUnitPta.Jv, _ => null };
+    }
+
+    /// <summary>The phone being received is an iPhone (Apple brand, or an iPhone model or name)</summary>
+    public static bool IsIphone(MobileSpecsDto s) =>
+        $"{s.Brand} {s.Manufacturer}".Contains("apple", StringComparison.OrdinalIgnoreCase)
+        || $"{s.Model} {s.ProductName}".Contains("iphone", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The same phone can't be in the list twice, nor be received while it is still in stock</summary>
     private async Task CheckNotInStockAsync(List<Incoming> units)
@@ -221,17 +246,19 @@ public class DeviceUnitService : IDeviceUnitService
 
         var brand = Cut(s.Brand ?? s.Manufacturer, 200);
         var model = Cut(s.Model, 150);
-        var ram = Positive(s.RamGb);
+        // an iPhone does not share its RAM and it is not asked: the same model and storage is the same product
+        var iphone = IsIphone(s);
+        var ram = iphone ? null : Positive(s.RamGb);
         var storage = Positive(s.StorageGb);
         bool Same(Product p) => p.IsMobileDevice
             && string.Equals(p.Brand ?? "", BrandValue(brand), StringComparison.OrdinalIgnoreCase)
             && string.Equals(p.Model ?? "", model ?? "", StringComparison.OrdinalIgnoreCase)
-            && p.RamGb == ram && p.StorageGb == storage;
+            && (iphone || p.RamGb == ram) && p.StorageGb == storage;
 
         var match = pending.FirstOrDefault(Same);
         if (match == null && model != null)
         {
-            var candidates = await _db.Products.Where(p => p.IsMobileDevice && p.Model == model && p.RamGb == ram && p.StorageGb == storage).ToListAsync();
+            var candidates = await _db.Products.Where(p => p.IsMobileDevice && p.Model == model && (iphone || p.RamGb == ram) && p.StorageGb == storage).ToListAsync();
             match = candidates.OrderBy(p => p.Id).FirstOrDefault(Same);
         }
         if (match != null)
@@ -276,7 +303,7 @@ public class DeviceUnitService : IDeviceUnitService
     /// <summary>Specs the product doesn't have yet are taken from the phone (what people typed is kept)</summary>
     private static void FillMissingSpecs(Product p, MobileSpecsDto s)
     {
-        p.RamGb ??= Positive(s.RamGb);
+        if (!IsIphone(s)) p.RamGb ??= Positive(s.RamGb);   // an iPhone's RAM is not asked
         p.StorageGb ??= Positive(s.StorageGb);
         p.Chipset ??= Cut(s.Chipset, 150);
         p.CpuCores ??= Positive(s.CpuCores);
@@ -310,25 +337,32 @@ public class DeviceUnitService : IDeviceUnitService
     /// <summary>Brands are stored as their value (Inventory > Brands: lower case, "-" for spaces)</summary>
     private static string? BrandValue(string? brand) => string.IsNullOrWhiteSpace(brand) ? null : brand.Trim().ToLowerInvariant().Replace(" ", "-");
 
-    private async Task<string> SupplierNameAsync(ReceiveMobileStockDto dto)
+    private Task<string> SupplierNameAsync(ReceiveMobileStockDto dto) =>
+        SupplierNameAsync(_db, dto.SupplierId, dto.SupplierName, "Select the supplier the phones came from.");
+
+    /// <summary>The supplier of a stock-in: the chosen supplier (Peoples > Suppliers) or the name typed. Also used by AccessoryStockService.</summary>
+    internal static async Task<string> SupplierNameAsync(AppDbContext db, int? supplierId, string? supplierName, string missing)
     {
-        var name = (dto.SupplierName ?? "").Trim();
-        if (dto.SupplierId.HasValue)
+        var name = (supplierName ?? "").Trim();
+        if (supplierId.HasValue)
         {
-            var party = await _db.Parties.FirstOrDefaultAsync(p => p.Id == dto.SupplierId.Value && p.Role == "Supplier")
+            var party = await db.Parties.FirstOrDefaultAsync(p => p.Id == supplierId.Value && p.Role == "Supplier")
                 ?? throw new BusinessRuleException("The selected supplier no longer exists.");
             name = party.FullName.Trim();
         }
-        if (name == "") throw new BusinessRuleException("Select the supplier the phones came from.");
+        if (name == "") throw new BusinessRuleException(missing);
         if (TransactionsController.InternalSuppliers.Contains(name)) throw new BusinessRuleException($"\"{name}\" can't be used as a supplier.");
         return Cut(name, 100)!;
     }
 
-    private async Task<string> NextReferenceAsync()
+    private Task<string> NextReferenceAsync() => NextReferenceAsync(_db, ReferencePrefix);
+
+    /// <summary>The next purchase reference with this prefix: MSI-0001, MSI-0002 ... (ASI- for accessories)</summary>
+    internal static async Task<string> NextReferenceAsync(AppDbContext db, string prefix)
     {
-        var refs = await _db.Purchases.IgnoreQueryFilters().Where(p => p.Reference.StartsWith(ReferencePrefix)).Select(p => p.Reference).ToListAsync();
-        var max = refs.Select(r => int.TryParse(r[ReferencePrefix.Length..], out var n) ? n : 0).DefaultIfEmpty(0).Max();
-        return $"{ReferencePrefix}{max + 1:D4}";
+        var refs = await db.Purchases.IgnoreQueryFilters().Where(p => p.Reference.StartsWith(prefix)).Select(p => p.Reference).ToListAsync();
+        var max = refs.Select(r => int.TryParse(r[prefix.Length..], out var n) ? n : 0).DefaultIfEmpty(0).Max();
+        return $"{prefix}{max + 1:D4}";
     }
 
     // ─────────────── list / lookup ───────────────
@@ -386,10 +420,12 @@ public class DeviceUnitService : IDeviceUnitService
         var m = Cut(model, 150);
         if (m == null) return null;
         var b = BrandValue(brand) ?? "";
-        var ram = Positive(ramGb);
+        // an iPhone: its RAM is not asked, so the same model and storage is the same product
+        var iphone = IsIphone(new MobileSpecsDto { Brand = brand, Model = m });
+        var ram = iphone ? null : Positive(ramGb);
         var storage = Positive(storageGb);
         var candidates = await _db.Products.Include(p => p.PurchasePriceInfo)
-            .Where(p => p.IsMobileDevice && p.Model == m && p.RamGb == ram && p.StorageGb == storage).ToListAsync();
+            .Where(p => p.IsMobileDevice && p.Model == m && (iphone || p.RamGb == ram) && p.StorageGb == storage).ToListAsync();
         var product = candidates.OrderBy(p => p.Id).FirstOrDefault(p => string.Equals(p.Brand ?? "", b, StringComparison.OrdinalIgnoreCase));
         if (product == null) return null;
         return new MobileProductMatchDto
@@ -432,6 +468,7 @@ public class DeviceUnitService : IDeviceUnitService
         OsVersion = r.Unit.OsVersion,
         BuildNumber = r.Unit.BuildNumber,
         SecurityPatch = r.Unit.SecurityPatch,
+        PtaStatus = r.Unit.PtaStatus,
         Notes = r.Unit.Notes,
         ReceivedAt = r.Unit.ReceivedAt,
         CreatedBy = r.Unit.CreatedBy,
@@ -554,7 +591,7 @@ public class DeviceUnitService : IDeviceUnitService
 
     // ─────────────── helpers ───────────────
 
-    private static string PaymentMethod(string? method) =>
+    internal static string PaymentMethod(string? method) =>
         string.IsNullOrWhiteSpace(method) || method.Trim() == PurchasePaymentRules.ReturnCredit ? "Cash" : Cut(method.Trim(), 30)!;
 
     private static int? Positive(int? v) => v is > 0 ? v : null;
@@ -566,7 +603,7 @@ public class DeviceUnitService : IDeviceUnitService
         return d.Length == 0 ? null : d;
     }
 
-    private static string? Cut(string? v, int max)
+    internal static string? Cut(string? v, int max)
     {
         if (string.IsNullOrWhiteSpace(v)) return null;
         var t = v.Trim();

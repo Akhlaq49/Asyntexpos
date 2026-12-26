@@ -62,6 +62,8 @@ public class AppDbContext : DbContext
     public DbSet<ProductPurchasePrice> ProductPurchasePrices => Set<ProductPurchasePrice>();
     /// <summary>Single phones in stock, each with its serial / IMEI (Mobile Stock In)</summary>
     public DbSet<DeviceUnit> DeviceUnits => Set<DeviceUnit>();
+    /// <summary>Pictures of phone models, shared by every company (Services/INVT/PhoneImageCatalog.cs)</summary>
+    public DbSet<PhoneModelImage> PhoneModelImages => Set<PhoneModelImage>();
 
     // Parties (unified: Admin, Manager, User, Customer, Supplier)
     public DbSet<Party> Parties => Set<Party>();
@@ -138,6 +140,7 @@ public class AppDbContext : DbContext
         });
 
         // a phone in stock -> its product (a product with units can't be deleted)
+        modelBuilder.Entity<PhoneModelImage>(e => e.HasIndex(x => x.ModelKey).IsUnique().HasDatabaseName("UX_INVT_MIMG_ModelKey"));
         modelBuilder.Entity<DeviceUnit>(e =>
         {
             e.HasOne(d => d.Product).WithMany().HasForeignKey(d => d.ProductId).OnDelete(DeleteBehavior.Restrict);

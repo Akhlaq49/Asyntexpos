@@ -5,10 +5,10 @@ using ReactPosApi.Models;
 namespace ReactPosApi.Services;
 
 /// <summary>
-/// Purchase and sale prices of the inventory products (Inventory > Sale Prices).
+/// Purchase and sale prices of the inventory products.
 /// The purchase price (INVT_PPRC, one row per product) comes from the purchases: it is the unit cost on the
 /// product's latest received purchase. A product never purchased has its sale price as its purchase price (no
-/// margin) until it is bought. The sale price is the product's own price, set by people on Inventory > Sale Prices;
+/// margin) until it is bought. The sale price is the product's own price, set when the product is created or its stock is received (Mobile / Accessories Stock In);
 /// profit = sale price - purchase price.
 /// </summary>
 public static class PurchasePriceService
@@ -68,7 +68,7 @@ public static class PurchasePriceService
         return changed;
     }
 
-    /// <summary>One product on Inventory > Sale Prices. PurchasedFrom: the purchase its purchase price comes from
+    /// <summary>One product with its prices. PurchasedFrom: the purchase its purchase price comes from
     /// (null = not bought yet, the sale price is used)</summary>
     public record Row(int ProductId, string ProductName, string? Sku, string? Model, string? Color, decimal SalePrice, decimal PurchasePrice,
         decimal Profit, decimal ProfitPercent, string? PurchasedFrom, DateTime? PurchasedOn, bool IsSet, DateTime SalePriceUpdatedAt);
@@ -90,27 +90,6 @@ public static class PurchasePriceService
     }
 
     public record Change(int ProductId, decimal PurchasePrice);
-    public record SaleChange(int ProductId, decimal SalePrice);
-
-    /// <summary>Saves sale prices (the products' own price); a price below 0 or a product of another company is refused</summary>
-    public static async Task SaveSalePricesAsync(AppDbContext db, IEnumerable<SaleChange> changes, CancellationToken ct = default)
-    {
-        var list = changes.ToList();
-        if (list.Any(c => c.SalePrice < 0)) throw new InvalidOperationException("A sale price can't be below 0.");
-        var ids = list.Select(c => c.ProductId).Distinct().ToList();
-        var products = await db.Products.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
-        if (products.Count != ids.Count) throw new KeyNotFoundException("A product was not found.");
-        foreach (var c in list)
-        {
-            var p = products[c.ProductId];
-            var price = Math.Round(c.SalePrice, 2);
-            if (p.Price == price) continue;
-            p.Price = price;
-            p.UpdatedAt = DateTime.UtcNow;
-        }
-        await db.SaveChangesAsync(ct);
-        await EnsureAllAsync(db, ct);     // products not bought yet: their purchase price follows the new sale price
-    }
 
     /// <summary>Sets purchase prices by hand (a new product's cost typed on a purchase order); a received purchase
     /// of the product replaces it. A price below 0 or a product of another company is refused.</summary>

@@ -6,7 +6,10 @@
 --   INVT_PPRC   the purchase price of each inventory product (one row per product), set on Inventory > Purchase
 --               Prices; purchase orders take their unit cost from it.
 --               Until someone enters it, it is the product's sale price (no margin) and follows it - Services/INVT/PurchasePriceService.cs
---   INVT_PROD   mobile phone spec columns (IsMobileDevice, RamGb, StorageGb, Chipset ...) for databases made before them
+--   INVT_PROD   mobile phone spec columns (IsMobileDevice, RamGb, StorageGb, Chipset ...) and the website flags
+--               (ShowOnWebsite, ShowPriceOnWebsite) for databases made before them
+--   INVT_MIMG   pictures of phone models (all companies): attached to a phone's product when it is received and has
+--               none. Rows written on start from Services/INVT/PhoneImageCatalog.cs
 --   INVT_DEVC   single phones in stock, each with its serial / IMEI, received by Mobile Stock In (Models/INVT/DeviceUnit.cs,
 --               Services/INVT/DeviceUnitService.cs)
 -- ============================================================================================================
@@ -69,6 +72,15 @@ IF COL_LENGTH('INVT_PROD', 'Network') IS NULL
   ALTER TABLE [INVT_PROD] ADD [Network] nvarchar(100) NULL;
 GO
 
+-- the public website: which products it lists, and whether it shows their price (Inventory > Website Products)
+IF COL_LENGTH('INVT_PROD', 'ShowOnWebsite') IS NULL
+  ALTER TABLE [INVT_PROD] ADD [ShowOnWebsite] bit NOT NULL CONSTRAINT [DF_INVT_PROD_ShowOnWebsite] DEFAULT 0;
+GO
+
+IF COL_LENGTH('INVT_PROD', 'ShowPriceOnWebsite') IS NULL
+  ALTER TABLE [INVT_PROD] ADD [ShowPriceOnWebsite] bit NOT NULL CONSTRAINT [DF_INVT_PROD_ShowPriceOnWebsite] DEFAULT 1;
+GO
+
 -- single phones in stock (same definition as the model; a new database already has it)
 IF OBJECT_ID('INVT_DEVC', 'U') IS NULL
   CREATE TABLE [INVT_DEVC] (
@@ -110,6 +122,11 @@ IF COL_LENGTH('INVT_DEVC', 'PurchaseItemId') IS NULL
   ALTER TABLE [INVT_DEVC] ADD [PurchaseItemId] int NULL;
 GO
 
+-- an iPhone's PTA status: PTA, Non-PTA or JV (DeviceUnitPta)
+IF COL_LENGTH('INVT_DEVC', 'PtaStatus') IS NULL
+  ALTER TABLE [INVT_DEVC] ADD [PtaStatus] nvarchar(20) NULL;
+GO
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE [name] = 'IX_INVT_DEVC_ProductId' AND [object_id] = OBJECT_ID('INVT_DEVC'))
   CREATE INDEX [IX_INVT_DEVC_ProductId] ON [INVT_DEVC] ([ProductId]);
 GO
@@ -147,4 +164,23 @@ INSERT INTO [INVT_PPRC] ([TenantId], [ProductId], [PurchasePrice], [UpdatedAt], 
 SELECT p.[TenantId], p.[Id], CASE WHEN p.[Price] > 0 THEN p.[Price] ELSE 0 END, SYSUTCDATETIME(), 'system'
 FROM [INVT_PROD] p
 WHERE NOT EXISTS (SELECT 1 FROM [INVT_PPRC] x WHERE x.[TenantId] = p.[TenantId] AND x.[ProductId] = p.[Id]);
+GO
+
+-- pictures of phone models, shared by every company (Models/INVT/PhoneModelImage.cs)
+IF OBJECT_ID('INVT_MIMG', 'U') IS NULL
+  CREATE TABLE [INVT_MIMG] (
+    [Id] int NOT NULL IDENTITY,
+    [Brand] nvarchar(50) NOT NULL,
+    [ModelName] nvarchar(100) NOT NULL,
+    [ModelKey] nvarchar(100) NOT NULL,
+    [ImagePath] nvarchar(300) NOT NULL,
+    [Source] nvarchar(300) NULL,
+    [License] nvarchar(50) NULL,
+    [Author] nvarchar(150) NULL,
+    CONSTRAINT [PK_INVT_MIMG] PRIMARY KEY ([Id])
+  );
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE [name] = 'UX_INVT_MIMG_ModelKey' AND [object_id] = OBJECT_ID('INVT_MIMG'))
+  CREATE UNIQUE INDEX [UX_INVT_MIMG_ModelKey] ON [INVT_MIMG] ([ModelKey]);
 GO
