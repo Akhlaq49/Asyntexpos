@@ -153,10 +153,10 @@ public class BalanceSheetController : ControllerBase
         Line L(string key, string label, IEnumerable<Detail> details, string hint) { var d = details.ToList(); return new Line(key, label, Math.Round(d.Sum(x => x.Amount), 2), hint, d.OrderByDescending(x => x.Amount).ToList()); }
         var currentAssets = new List<Line>
         {
-            new("cash", "Cash in hand", cashInHand, "Cash received minus cash paid out (sales, suppliers, expenses, capital, loans)", cashDetails),
+            new("cash", "Cash remaining", cashInHand, "Cash received minus cash paid out (sales, suppliers, expenses, capital, loans)", cashDetails),
             new("bank", "Bank & digital accounts", bank, "Money moved by bank transfer, online, cheque or card", bankDetails),
             L("receivables", "Customers owe you", receivables, "Unpaid part of sales"),
-            L("inventory", "Stock on hand (at cost)", inventory, "Quantity in stock x average purchase cost"),
+            L("inventory", "Inventory", inventory, "Quantity in stock x average purchase cost"),
             L("supplierRefunds", "Suppliers owe you (returns)", supplierRefundsDue, "Goods returned to suppliers, not yet refunded or deducted"),
             L("supplierAdvances", "Paid to suppliers in advance", supplierAdvances, "Paid more than the purchase total"),
         };

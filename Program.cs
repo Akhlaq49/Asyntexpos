@@ -34,6 +34,7 @@ builder.Services.AddScoped<IRolePermissionService, RolePermissionService>();
 builder.Services.AddScoped<IBrandService, BrandService>();
 builder.Services.AddScoped<IUnitService, UnitService>();
 builder.Services.AddScoped<IWarrantyService, WarrantyService>();
+builder.Services.AddScoped<IWarrantedItemsService, WarrantedItemsService>();   // Sales > Warranted items
 builder.Services.AddScoped<IDeviceUnitService, DeviceUnitService>();   // Mobile Stock In (phones by serial / IMEI)
 builder.Services.AddScoped<IAccessoryStockService, AccessoryStockService>();   // Accessories Stock In (items by quantity)
 builder.Services.AddScoped<IStorefrontService, StorefrontService>();   // the public website's inventory (api/storefront)
@@ -174,6 +175,8 @@ using (var scope = app.Services.CreateScope())
     // pictures of iPhone models, and iPhone products received before them get theirs (Services/INVT/PhoneImageCatalog.cs)
     PhoneImageCatalog.SeedAsync(db).GetAwaiter().GetResult();
     PhoneImageCatalog.BackfillAsync(db, app.Configuration["ProductCatalog:ImageBaseUrl"]).GetAwaiter().GetResult();
+    // categories, brands and units of a phone and accessories shop, for companies made before they came (Services/INVT/ShopLookupSeed.cs)
+    ShopLookupSeed.SeedAllAsync(db).GetAwaiter().GetResult();
 
     // Use IgnoreQueryFilters() because there's no authenticated user at startup
     var adminExists = db.Parties.IgnoreQueryFilters().NotDeleted().Any(p => p.Email == DefaultAdminEmail && p.Role == "SuperAdmin");

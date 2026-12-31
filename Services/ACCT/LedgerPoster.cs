@@ -38,6 +38,7 @@ public class LedgerTouches
 ///   SupplierPayment (on account) Payable (supplier)                  Cash / bank   (the whole amount, used on bills or still an advance)
 ///   PurchaseReturn            Supplier returns to be refunded        Stock
 ///   PurchaseReturnRefund      Cash / bank                            Supplier returns to be refunded
+///   Phone removed from stock  Stock written off (loss)               Stock (the phone's purchase cost)
 ///   Expense                   its category's expense account         Cash
 ///   Capital &amp; loans         owner's capital, drawings, loans, equipment, depreciation (see FinanceEntry)
 ///   Journal voucher           the accounts and amounts typed in on it, line by line (reclass, correction, accrual)
@@ -78,6 +79,17 @@ public class LedgerPoster
                 case FinanceEntry: Touch(t, e, VoucherType.FinanceEntry, "Id", false); break;
                 case JournalVoucher: Touch(t, e, VoucherType.JournalVoucher, "Id", false); break;
                 case JournalVoucherLine: Touch(t, e, VoucherType.JournalVoucher, "JournalVoucherId", false); break;
+                // a phone taken out of stock (or put back): its loss entry
+                case DeviceUnit x when x.Status == DeviceUnitStatus.Removed
+                                       || (e.State == EntityState.Modified && Equals(e.Property(nameof(DeviceUnit.Status)).OriginalValue, DeviceUnitStatus.Removed)):
+                    Touch(t, e, VoucherType.StockRemoval, "Id", true); Product(t, e, "ProductId");
+                    if (x.RemovedAt is DateTime removed) t.Dates.Add(removed);
+                    break;
+                // accessories taken out of stock: their loss entry
+                case StockWriteOff x:
+                    Touch(t, e, VoucherType.StockWriteOff, "Id", true); Product(t, e, "ProductId"); t.Dates.Add(x.RemovedAt);
+                    if (e.State == EntityState.Modified && e.Property(nameof(StockWriteOff.RemovedAt)).OriginalValue is DateTime was) t.Dates.Add(was);
+                    break;
                 case StockEntry x:
                     t.Stock = true; Product(t, e, "ProductId"); t.Dates.Add(x.Date);
                     if (e.State == EntityState.Modified && e.Property("Date").OriginalValue is DateTime d) t.Dates.Add(d);
@@ -159,6 +171,9 @@ public class LedgerPoster
             vouchers.Add((VoucherType.Sale, id));
         foreach (var id in await _db.SalesReturns.Where(r => r.ReturnDate >= from && r.Items.Any(i => i.ProductId != null && products.Contains(i.ProductId.Value))).Select(r => r.Id).ToListAsync(ct))
             vouchers.Add((VoucherType.SalesReturn, id));
+        // a write-off leaves at the average cost of its day: posted again too
+        foreach (var id in await _db.StockWriteOffs.Where(w => w.RemovedAt >= from && products.Contains(w.ProductId)).Select(w => w.Id).ToListAsync(ct))
+            vouchers.Add((VoucherType.StockWriteOff, id));
         // a sale posted again is posted whole: the cost of every product on it is needed, not only of the products that
         // changed (else its other lines would get no cost). Each product's average is worked out on its own.
         sales = ids(VoucherType.Sale); sret = ids(VoucherType.SalesReturn);
@@ -200,6 +215,8 @@ public class LedgerPoster
         all.AddRange((await _db.Expenses.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.Expense, id)));
         all.AddRange((await _db.FinanceEntries.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.FinanceEntry, id)));
         all.AddRange((await _db.JournalVouchers.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.JournalVoucher, id)));
+        all.AddRange((await _db.DeviceUnits.Where(u => u.Status == DeviceUnitStatus.Removed).Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.StockRemoval, id)));
+        all.AddRange((await _db.StockWriteOffs.Select(x => x.Id).ToListAsync(ct)).Select(id => (VoucherType.StockWriteOff, id)));
         var n = 0;
         foreach (var (type, id) in all)
         {
@@ -240,7 +257,7 @@ public class LedgerPoster
     {
         VoucherType.SalePayment => "a sale payment", VoucherType.SalesReturn => "a sales return", VoucherType.PurchasePayment => "a supplier payment",
         VoucherType.PurchaseReturn => "a purchase return", VoucherType.PurchaseReturnRefund => "a supplier refund", VoucherType.SupplierPayment => "a payment on account", VoucherType.FinanceEntry => "a capital / loan entry",
-        VoucherType.Expense => "an expense", VoucherType.JournalVoucher => "a journal voucher", VoucherType.Sale => "a sale", VoucherType.Purchase => "a purchase", _ => "a document",
+        VoucherType.Expense => "an expense", VoucherType.JournalVoucher => "a journal voucher", VoucherType.Sale => "a sale", VoucherType.Purchase => "a purchase", VoucherType.StockRemoval => "a phone removed from stock", VoucherType.StockWriteOff => "items removed from stock", _ => "a document",
     };
 
     private static bool Same(JournalEntry? a, JournalEntry? b)
@@ -264,6 +281,8 @@ public class LedgerPoster
         VoucherType.Expense => await ExpenseAsync(id, ct),
         VoucherType.FinanceEntry => await FinanceAsync(id, ct),
         VoucherType.JournalVoucher => await JournalVoucherAsync(id, ct),
+        VoucherType.StockRemoval => await StockRemovalAsync(id, ct),
+        VoucherType.StockWriteOff => await StockWriteOffAsync(id, ct),
         _ => null,
     };
 
@@ -298,6 +317,28 @@ public class LedgerPoster
         l.Entry(_tenant, date, type, id, reference, description, _chart.Id(LedgerChart.Rounding));
 
     private static string? Trim(string? s, int max) => s == null ? null : s.Length > max ? s[..max] : s;
+    /// <summary>A phone the shop took out of stock: its purchase cost leaves Stock as a loss</summary>
+    private async Task<JournalEntry?> StockRemovalAsync(int id, CancellationToken ct)
+    {
+        var u = await _db.DeviceUnits.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (u == null || u.Status != DeviceUnitStatus.Removed) return null;     // put back / deleted: no entry
+        var what = string.Join(" ", new[] { u.Imei != null ? $"IMEI {u.Imei}" : null, u.SerialNumber != null && u.Imei == null ? $"S/N {u.SerialNumber}" : null }.OfType<string>());
+        var l = L().Add(_chart.Id(LedgerChart.StockLoss), u.PurchaseCost, note: u.RemovedReason)
+                   .Add(_chart.Id(LedgerChart.Stock), -u.PurchaseCost);
+        return Done(l, u.RemovedAt ?? u.CreatedAt, VoucherType.StockRemoval, u.Id, $"REMOVED-{u.Id}", Trim($"Phone removed from stock {what}: {u.RemovedReason}", 300));
+    }
+
+    /// <summary>Items taken out of stock: their cost (the average at that moment) leaves Stock as a loss</summary>
+    private async Task<JournalEntry?> StockWriteOffAsync(int id, CancellationToken ct)
+    {
+        var w = await _db.StockWriteOffs.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (w == null) return null;
+        var name = await _db.Products.IgnoreQueryFilters().Where(p => p.Id == w.ProductId).Select(p => p.ProductName).FirstOrDefaultAsync(ct);
+        var cost = (await CostAsync(ct)).WriteOffLine(w.Id);
+        var l = L().Add(_chart.Id(LedgerChart.StockLoss), cost, note: w.Reason).Add(_chart.Id(LedgerChart.Stock), -cost);
+        return Done(l, w.RemovedAt, VoucherType.StockWriteOff, w.Id, $"WRITEOFF-{w.Id}", Trim($"{w.Quantity} x {name} removed from stock: {w.Reason}", 300));
+    }
+
     private static bool Internal(string? supplier) => TransactionsController.InternalSuppliers.Contains(supplier ?? "");
     private static bool Cancelled(string? status) => string.Equals(status?.Trim(), "Cancelled", StringComparison.OrdinalIgnoreCase);
 
@@ -478,12 +519,14 @@ public class LedgerPoster
 /// </summary>
 public class StockCost
 {
-    private readonly Dictionary<int, decimal> _saleLines = new(), _returnLines = new();
+    private readonly Dictionary<int, decimal> _saleLines = new(), _returnLines = new(), _writeOffs = new();
     public decimal SaleLine(int saleItemId) => _saleLines.GetValueOrDefault(saleItemId);
+    /// <summary>The cost of items taken out of stock (StockWriteOff): the average cost at that moment</summary>
+    public decimal WriteOffLine(int writeOffId) => _writeOffs.GetValueOrDefault(writeOffId);
     public decimal ReturnLine(int returnItemId) => _returnLines.GetValueOrDefault(returnItemId);
 
     private record Move(int ProductId, DateTime Date, int Order, int Id, decimal Qty, decimal Value, int Kind);
-    private const int In = 0, SaleOut = 1, ReturnIn = 2, ValueOut = 3;
+    private const int In = 0, SaleOut = 1, ReturnIn = 2, ValueOut = 3, WriteOff = 4;
 
     public static async Task<StockCost> LoadAsync(AppDbContext db, int tenant, HashSet<int>? products, CancellationToken ct)
     {
@@ -509,6 +552,12 @@ public class StockCost
         foreach (var x in await (from i in db.PurchaseReturnItems join r in db.PurchaseReturns on i.PurchaseReturnId equals r.Id
                                  where i.ProductId != null select new { i.Id, i.ProductId, i.Quantity, i.Total, r.ReturnDate }).ToListAsync(ct))
             if (P(x.ProductId)) moves.Add(new(x.ProductId!.Value, x.ReturnDate, 2, x.Id, -x.Quantity, -x.Total, ValueOut));
+        // phones taken out of stock leave at their own cost (like a purchase return)
+        foreach (var x in await db.DeviceUnits.Where(u => u.Status == DeviceUnitStatus.Removed).Select(u => new { u.Id, u.ProductId, u.PurchaseCost, u.RemovedAt, u.CreatedAt }).ToListAsync(ct))
+            if (P(x.ProductId)) moves.Add(new(x.ProductId, x.RemovedAt ?? x.CreatedAt, 2, x.Id, -1, -x.PurchaseCost, ValueOut));
+        // accessories taken out of stock leave at the average cost, like a sale
+        foreach (var x in await db.StockWriteOffs.Select(w => new { w.Id, w.ProductId, w.Quantity, w.RemovedAt }).ToListAsync(ct))
+            if (P(x.ProductId)) moves.Add(new(x.ProductId, x.RemovedAt, 3, x.Id, -x.Quantity, 0, WriteOff));
         foreach (var x in await (from i in db.SaleItems join s in db.Sales on i.SaleId equals s.Id
                                  where s.Status != "Cancelled" && i.ProductId > 0
                                  select new { i.Id, i.ProductId, i.Quantity, s.SaleDate }).ToListAsync(ct))
@@ -531,6 +580,9 @@ public class StockCost
                     case SaleOut:
                         var out_ = Math.Round(-m.Qty * average, 2);
                         cost._saleLines[m.Id] = out_; qty += m.Qty; value -= out_; break;
+                    case WriteOff:
+                        var lost = Math.Round(-m.Qty * average, 2);
+                        cost._writeOffs[m.Id] = lost; qty += m.Qty; value -= lost; break;
                 }
                 if (qty > 0) lastAverage = value / qty;
                 else value = 0;      // nothing (or less than nothing) left: no value left; the last average is kept

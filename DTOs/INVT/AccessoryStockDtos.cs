@@ -46,3 +46,24 @@ public class AccessoryStockLineDto
     /// <summary>Stock of the product after this receipt</summary>
     public int InStock { get; set; }
 }
+
+/// <summary>Taking accessories out of stock: which product, how many, and why (required)</summary>
+public class WriteOffStockDto
+{
+    public int ProductId { get; set; }
+    public int Quantity { get; set; }
+    public string? Reason { get; set; }
+}
+
+public class StockWriteOffDto
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    /// <summary>The loss: the average purchase cost of the items taken out</summary>
+    public decimal Cost { get; set; }
+    public int InStock { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public DateTime RemovedAt { get; set; }
+}

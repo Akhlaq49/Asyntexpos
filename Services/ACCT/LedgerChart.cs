@@ -20,7 +20,7 @@ public class LedgerChart
         OwnerCapital = "owner-capital", OwnerStock = "owner-stock", Drawings = "drawings", Retained = "retained",
         Sales = "sales", ShippingIncome = "shipping-income", SalesReturns = "sales-returns",
         PurchaseDiscounts = "purchase-discounts",
-        Cogs = "cogs", Freight = "freight", NonStockPurchases = "non-stock-purchases", Depreciation = "depreciation", Rounding = "rounding";
+        Cogs = "cogs", Freight = "freight", NonStockPurchases = "non-stock-purchases", StockLoss = "stock-loss", Depreciation = "depreciation", Rounding = "rounding";
 
     /// <summary>Key prefix of the chart's accounts that no posting rule uses (a person may delete them)</summary>
     public const string Optional = "coa:";
@@ -92,6 +92,7 @@ public class LedgerChart
         new(Cogs, "611001", "Cost of goods sold", X, "g:610000"),
         new(Freight, "611002", "Shipping on purchases", X, "g:610000"),
         new(NonStockPurchases, "611003", "Purchases not kept in stock", X, "g:610000"),
+        new(StockLoss, "611004", "Stock written off (loss)", X, "g:610000"),
         new("coa:621000", "621000", "Employee Salaries & Benefits (ESB)", X, Expenses),
         new("coa:631000", "631000", "Rent (RT)", X, Expenses),
         new("coa:632000", "632000", "Office Expenses (Off Exp)", X, Expenses),

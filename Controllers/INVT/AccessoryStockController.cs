@@ -28,4 +28,18 @@ public class AccessoryStockController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
+
+    /// <summary>Takes items out of stock for good (reason required): their cost is a loss in the ledger</summary>
+    [HttpPost("write-off")]
+    public async Task<ActionResult<StockWriteOffDto>> WriteOff([FromBody] WriteOffStockDto dto)
+    {
+        try
+        {
+            return Ok(await _service.WriteOffAsync(dto, User.FindFirstValue(ClaimTypes.Name)));
+        }
+        catch (BusinessRuleException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 }

@@ -84,8 +84,10 @@ public static class VoucherType
 {
     public const string Sale = "Sale", SalePayment = "SalePayment", SalesReturn = "SalesReturn",
         Purchase = "Purchase", PurchasePayment = "PurchasePayment", PurchaseReturn = "PurchaseReturn",
-        PurchaseReturnRefund = "PurchaseReturnRefund", SupplierPayment = "SupplierPayment", Expense = "Expense", FinanceEntry = "FinanceEntry", JournalVoucher = "JournalVoucher";
-    public static readonly string[] All = { Sale, SalePayment, SalesReturn, Purchase, PurchasePayment, PurchaseReturn, PurchaseReturnRefund, SupplierPayment, Expense, FinanceEntry, JournalVoucher };
+        PurchaseReturnRefund = "PurchaseReturnRefund", SupplierPayment = "SupplierPayment", Expense = "Expense", FinanceEntry = "FinanceEntry", JournalVoucher = "JournalVoucher",
+        /// <summary>A phone taken out of stock (DeviceUnit, Status Removed): its cost is a loss</summary>
+        StockRemoval = "StockRemoval", StockWriteOff = "StockWriteOff";
+    public static readonly string[] All = { Sale, SalePayment, SalesReturn, Purchase, PurchasePayment, PurchaseReturn, PurchaseReturnRefund, SupplierPayment, Expense, FinanceEntry, JournalVoucher, StockRemoval, StockWriteOff };
 }
 
 public static class LedgerPartyType

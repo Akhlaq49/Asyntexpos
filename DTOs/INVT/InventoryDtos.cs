@@ -64,7 +64,9 @@ public class ProductDto
     public int? BatteryCapacityMah { get; set; }
     public string Network { get; set; } = string.Empty;
     /// <summary>Phones of this product in stock (single units with serial / IMEI)</summary>
-    public int UnitsInStock { get; set; }
+    public int UnitsInStock { get; set; }
+    /// <summary>A phone product: the colours of its phones (in stock, or all when none is)</summary>
+    public string[] PhoneColors { get; set; } = Array.Empty<string>();
     public string CreatedAt { get; set; } = string.Empty;
     public string UpdatedAt { get; set; } = string.Empty;
 }

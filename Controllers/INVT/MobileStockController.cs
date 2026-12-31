@@ -18,7 +18,7 @@ public class MobileStockController : ControllerBase
     private readonly IDeviceUnitService _service;
     public MobileStockController(IDeviceUnitService service) => _service = service;
 
-    /// <summary>Phones in stock / sold / returned (status: InStock, Sold, Returned)</summary>
+    /// <summary>Phones in stock / sold / returned / removed (status: InStock, Sold, Returned, Removed)</summary>
     [HttpGet("units")]
     public async Task<ActionResult<List<DeviceUnitDto>>> Units([FromQuery] string? status, [FromQuery] string? search, [FromQuery] int? productId)
         => Ok(await _service.ListAsync(status, search, productId));
@@ -37,6 +37,20 @@ public class MobileStockController : ControllerBase
     {
         var match = await _service.MatchAsync(brand, model, ramGb, storageGb);
         return match == null ? NoContent() : Ok(match);
+    }
+
+    /// <summary>Takes a phone in stock out of stock for good (reason required): its purchase cost is a loss in the ledger</summary>
+    [HttpPost("units/{id:int}/remove")]
+    public async Task<ActionResult<DeviceUnitDto>> Remove(int id, [FromBody] RemoveFromStockDto dto)
+    {
+        try
+        {
+            return Ok(await _service.RemoveFromStockAsync(id, dto.Reason, User.FindFirstValue(ClaimTypes.Name)));
+        }
+        catch (BusinessRuleException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     /// <summary>Receive phones from a supplier: adds them to stock and records one Received purchase</summary>

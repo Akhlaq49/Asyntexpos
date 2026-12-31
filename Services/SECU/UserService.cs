@@ -156,6 +156,7 @@ public class UserService : IUserService
 
                 // Seed default form field configs for the new tenant
                 await _formFieldConfigService.SeedDefaultsAsync(tenant.Id);
+                await ShopLookupSeed.SeedAsync(_db, tenant.Id);   // categories, brands and units (Services/INVT/ShopLookupSeed.cs)
 
                 await transaction.CommitAsync();
             }
@@ -226,6 +227,7 @@ public class UserService : IUserService
 
                 party.TenantId = tenant.Id;
                 await _formFieldConfigService.SeedDefaultsAsync(tenant.Id);
+                await ShopLookupSeed.SeedAsync(_db, tenant.Id);   // categories, brands and units (Services/INVT/ShopLookupSeed.cs)
 
                 party.Role = newRole;
 

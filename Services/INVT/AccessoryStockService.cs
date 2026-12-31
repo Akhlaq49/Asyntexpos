@@ -8,6 +8,7 @@ namespace ReactPosApi.Services;
 public interface IAccessoryStockService
 {
     Task<AccessoryStockReceiptDto> ReceiveAsync(ReceiveAccessoryStockDto dto, string? receivedBy);
+    Task<StockWriteOffDto> WriteOffAsync(WriteOffStockDto dto, string? removedBy);
 }
 
 /// <summary>
@@ -120,6 +121,40 @@ public class AccessoryStockService : IAccessoryStockService
                 ProductId = p.Product.Id, ProductName = p.Product.ProductName, Quantity = p.Quantity,
                 UnitCost = p.Cost, LineTotal = p.Total, InStock = p.Product.Quantity,
             }).ToList(),
+        };
+    }
+
+    /// <summary>
+    /// Takes items without an IMEI out of stock for good (damaged, lost, a wrong entry): the stock goes down and their
+    /// cost, the average purchase cost at that moment, is a loss in the ledger (Services/ACCT/LedgerPoster.cs). Phones
+    /// are taken out one by one, with their IMEI (DeviceUnitService.RemoveFromStockAsync).
+    /// </summary>
+    public async Task<StockWriteOffDto> WriteOffAsync(WriteOffStockDto dto, string? removedBy)
+    {
+        var reason = dto.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length < 3) throw new BusinessRuleException("Write why the items are taken out of stock (damaged, lost, test entry ...).");
+        if (reason.Length > 300) reason = reason[..300];
+        var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == dto.ProductId) ?? throw new BusinessRuleException("This product was not found.");
+        if (product.IsMobileDevice) throw new BusinessRuleException("A phone is taken out of stock one by one, with its IMEI: use Remove from stock on the Phones (IMEI) tab of Products.");
+        if (dto.Quantity < 1) throw new BusinessRuleException("Enter how many to take out of stock (at least 1).");
+        if (dto.Quantity > product.Quantity) throw new BusinessRuleException($"Only {product.Quantity} of {product.ProductName} in stock: you can't take out {dto.Quantity}.");
+
+        var by = removedBy?.Trim();
+        var row = new StockWriteOff
+        {
+            TenantId = product.TenantId, ProductId = product.Id, Quantity = dto.Quantity, Reason = reason,
+            RemovedBy = string.IsNullOrEmpty(by) ? null : by.Length > 150 ? by[..150] : by, RemovedAt = DateTime.UtcNow,
+        };
+        _db.StockWriteOffs.Add(row);
+        product.Quantity -= dto.Quantity;
+        product.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();   // the ledger posts the loss
+
+        var cost = (await StockCost.LoadAsync(_db, product.TenantId, new HashSet<int> { product.Id }, CancellationToken.None)).WriteOffLine(row.Id);
+        return new StockWriteOffDto
+        {
+            Id = row.Id, ProductId = product.Id, ProductName = product.ProductName, Quantity = row.Quantity, Cost = cost,
+            InStock = product.Quantity, Reason = row.Reason, RemovedAt = row.RemovedAt,
         };
     }
 }

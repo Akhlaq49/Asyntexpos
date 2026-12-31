@@ -45,54 +45,98 @@ public class PhoneImageCatalogTests
         Assert.Equal("/iphone-catalog/iphone-13-pro.png", t.Db.PhoneModelImages.Single(r => r.ModelKey == "iphone 13 pro max").ImagePath);
     }
 
+    [Theory]
+    [InlineData("iPhone 17", "Sage", "/iphone-catalog/iphone-17--sage.webp")]
+    [InlineData("iPhone 13 mini", "(PRODUCT)RED", "/iphone-catalog/iphone-13--product-red.webp")]
+    [InlineData("iPhone 11 Pro Max", "Space Grey", "/iphone-catalog/iphone-11-pro--space-gray.webp")]
+    [InlineData("iPhone 16 Pro", "Natural", "/iphone-catalog/iphone-16-pro--natural-titanium.webp")]
+    [InlineData("iPhone 17 Pro Max", "cosmic orange", "/iphone-catalog/iphone-17-pro--cosmic-orange.webp")]
+    [InlineData("iPhone 17", "Mist Blue", null)]        // no photo of this colour: none rather than another colour
+    [InlineData("iPhone 17", null, null)]
+    [InlineData("V2310", "Black", null)]
+    public void Finds_the_photo_of_the_colour(string model, string? color, string? photo) =>
+        Assert.Equal(photo, PhoneImageCatalog.PhotoFor(model, null, color));
+
+    [Fact]
+    public void Every_colour_photo_is_of_a_known_design_and_has_a_file()
+    {
+        var designs = PhoneImageCatalog.Models.Select(m => m.Image).ToHashSet();
+        Assert.All(PhoneImageCatalog.Colors, c =>
+        {
+            var parts = c.Image.Split("--");
+            Assert.Equal(2, parts.Length);
+            Assert.Contains(parts[0], designs);
+            Assert.Equal(parts[1], PhoneImageCatalog.Slug(parts[1]));
+            Assert.StartsWith("https://commons.wikimedia.org/wiki/File:", c.Source);
+        });
+        Assert.Equal(PhoneImageCatalog.Colors.Length, PhoneImageCatalog.Colors.Select(c => c.Image).Distinct().Count());
+    }
+
     private static ReceiveMobileStockDto Receive(params ReceiveMobileUnitDto[] units) =>
         new() { SupplierName = "Acme", Paid = 0, Units = units.ToList() };
 
-    private static ReceiveMobileUnitDto IPhone(string serial, string model = "iPhone 13 Pro", int storage = 128) => new()
+    private static ReceiveMobileUnitDto IPhone(string serial, string model = "iPhone 13 Pro", int storage = 128, string? color = "Sierra Blue") => new()
     {
-        SerialNumber = serial, PurchasePrice = 150000, SalePrice = 175000, PtaStatus = "PTA",
+        SerialNumber = serial, Color = color, PurchasePrice = 150000, SalePrice = 175000, PtaStatus = "PTA",
         Specs = new MobileSpecsDto { Brand = "Apple", Model = model, StorageGb = storage, RamGb = 6, ProductName = $"Apple {model} 6GB/{storage}GB" },
     };
 
     [Fact]
-    public async Task A_received_iPhone_gets_its_models_picture_once()
+    public async Task A_received_iPhone_gets_the_photo_of_its_colour_once()
     {
         using var t = new TestDb();
         await PhoneImageCatalog.SeedAsync(t.Db);
         var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ProductCatalog:ImageBaseUrl"] = Base + "/" }).Build();
 
-        await new DeviceUnitService(t.Fresh(), config).ReceiveAsync(Receive(IPhone("SN1"), IPhone("SN2")), "tester");
+        // the first phone's colour has no photo: the second's is used
+        await new DeviceUnitService(t.Fresh(), config).ReceiveAsync(Receive(IPhone("SN1", color: "Graphite"), IPhone("SN2")), "tester");
         await new DeviceUnitService(t.Fresh(), config).ReceiveAsync(Receive(IPhone("SN3")), "tester");   // same product again
 
         var db = t.Fresh();
         var product = db.Products.Single();
         var image = db.ProductImages.Single();
         Assert.Equal(product.Id, image.ProductId);
-        Assert.Equal(Base + "/iphone-catalog/iphone-13-pro.png", image.ImagePath);
+        Assert.Equal(Base + "/iphone-catalog/iphone-13-pro--sierra-blue.webp", image.ImagePath);
         Assert.Equal(t.TenantId, image.TenantId);
     }
 
     [Fact]
-    public async Task A_product_with_its_own_picture_keeps_it_and_other_phones_get_none()
+    public async Task A_phone_in_a_colour_without_a_photo_gets_none()
     {
         using var t = new TestDb();
-        await PhoneImageCatalog.SeedAsync(t.Db);
+        await new DeviceUnitService(t.Fresh()).ReceiveAsync(Receive(IPhone("SN1", "iPhone 17", color: "Mist Blue")), "tester");
+        Assert.Empty(t.Fresh().ProductImages);
+    }
+
+    [Fact]
+    public async Task On_start_old_model_pictures_go_and_phones_get_the_photo_of_their_colour()
+    {
+        using var t = new TestDb();
         var own = new Product { ProductName = "Apple iPhone 15 128GB", Model = "iPhone 15", Brand = "Apple", IsMobileDevice = true, ProductType = "single", Price = 1 };
         var vivo = new Product { ProductName = "vivo V2310 8GB/256GB", Model = "V2310", Brand = "Vivo", IsMobileDevice = true, ProductType = "single", Price = 1 };
         var old = new Product { ProductName = "Apple iPhone 12 64GB", Model = "iPhone 12", Brand = "Apple", IsMobileDevice = true, ProductType = "single", Price = 1 };
-        t.Db.Products.AddRange(own, vivo, old);
+        var wrong = new Product { ProductName = "Apple iPhone 17 256GB", Model = "iPhone 17", Brand = "Apple", IsMobileDevice = true, ProductType = "single", Price = 1 };
+        var noPhoto = new Product { ProductName = "Apple iPhone 16 128GB", Model = "iPhone 16", Brand = "Apple", IsMobileDevice = true, ProductType = "single", Price = 1, Color = "Teal" };
+        t.Db.Products.AddRange(own, vivo, old, wrong, noPhoto);
         t.Db.SaveChanges();
-        t.Db.ProductImages.Add(new ProductImage { ProductId = own.Id, ImagePath = "/uploads/products/mine.jpg" });
+        t.Db.ProductImages.AddRange(
+            new ProductImage { ProductId = own.Id, ImagePath = "/uploads/products/mine.jpg" },
+            new ProductImage { ProductId = wrong.Id, ImagePath = Base + "/iphone-catalog/iphone-17.png" },     // lavender, phone is white
+            new ProductImage { ProductId = noPhoto.Id, ImagePath = Base + "/iphone-catalog/iphone-16.png" });
+        t.Db.DeviceUnits.AddRange(
+            new DeviceUnit { ProductId = old.Id, SerialNumber = "A1", Color = "Black", Condition = "Used", Status = DeviceUnitStatus.InStock, ReceivedAt = DateTime.UtcNow },
+            new DeviceUnit { ProductId = wrong.Id, SerialNumber = "B1", Color = "Lavender", Condition = "Used", Status = DeviceUnitStatus.Sold, ReceivedAt = DateTime.UtcNow.AddDays(-2) },
+            new DeviceUnit { ProductId = wrong.Id, SerialNumber = "B2", Color = "White", Condition = "Used", Status = DeviceUnitStatus.InStock, ReceivedAt = DateTime.UtcNow });
         t.Db.SaveChanges();
 
-        // on start, phones received before the catalog get their picture (any company)
-        Assert.Equal(1, await PhoneImageCatalog.BackfillAsync(t.Create(0), Base));
+        Assert.Equal(2, await PhoneImageCatalog.BackfillAsync(t.Create(0), Base));
         Assert.Equal(0, await PhoneImageCatalog.BackfillAsync(t.Create(0), Base));
 
         var images = t.Fresh().ProductImages.ToList();
         Assert.Equal("/uploads/products/mine.jpg", images.Single(i => i.ProductId == own.Id).ImagePath);
-        Assert.Equal(Base + "/iphone-catalog/iphone-12.png", images.Single(i => i.ProductId == old.Id).ImagePath);
-        Assert.DoesNotContain(images, i => i.ProductId == vivo.Id);
+        Assert.Equal(Base + "/iphone-catalog/iphone-12--black.webp", images.Single(i => i.ProductId == old.Id).ImagePath);
+        Assert.Equal(Base + "/iphone-catalog/iphone-17--white.webp", images.Single(i => i.ProductId == wrong.Id).ImagePath);
+        Assert.DoesNotContain(images, i => i.ProductId == vivo.Id || i.ProductId == noPhoto.Id);
     }
 }

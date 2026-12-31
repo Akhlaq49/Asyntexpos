@@ -52,6 +52,8 @@ public class ReceiveMobileUnitDto
     public string? SecurityPatch { get; set; }
     /// <summary>For an iPhone (needed): PTA, Non-PTA or JV</summary>
     public string? PtaStatus { get; set; }
+    /// <summary>The name of one of the shop's warranties (Warranties page) given with this phone; empty = no warranty</summary>
+    public string? Warranty { get; set; }
     public string? UsbDeviceId { get; set; }
     /// <summary>Everything read from the phone (JSON), kept with the unit</summary>
     public string? SpecsJson { get; set; }
@@ -71,6 +73,12 @@ public class ReceiveMobileStockDto
     public string? PaymentMethod { get; set; }
     public string? Notes { get; set; }
     public List<ReceiveMobileUnitDto> Units { get; set; } = new();
+}
+
+/// <summary>Taking a phone out of stock: why (required)</summary>
+public class RemoveFromStockDto
+{
+    public string? Reason { get; set; }
 }
 
 public class DeviceUnitDto
@@ -96,6 +104,10 @@ public class DeviceUnitDto
     public int? SaleId { get; set; }
     public string? SaleReference { get; set; }
     public DateTime? SoldAt { get; set; }
+    /// <summary>Taken out of stock by the shop (Status Removed): when, why, by whom</summary>
+    public DateTime? RemovedAt { get; set; }
+    public string? RemovedReason { get; set; }
+    public string? RemovedBy { get; set; }
     public decimal? BatteryHealthPercent { get; set; }
     public int? BatteryCycleCount { get; set; }
     public string? OsVersion { get; set; }
@@ -103,6 +115,8 @@ public class DeviceUnitDto
     public string? SecurityPatch { get; set; }
     /// <summary>For an iPhone: PTA, Non-PTA or JV</summary>
     public string? PtaStatus { get; set; }
+    /// <summary>The warranty given with the phone, e.g. "Shop warranty (6 Months)"; null = none</summary>
+    public string? Warranty { get; set; }
     public string? Notes { get; set; }
     public DateTime ReceivedAt { get; set; }
     public string? CreatedBy { get; set; }
@@ -132,4 +146,24 @@ public class MobileProductMatchDto
     public decimal PurchasePrice { get; set; }
     public int Quantity { get; set; }
     public int UnitsInStock { get; set; }
+}
+
+/// <summary>GET api/warranted-items: one thing sold with a warranty; the warranty covers StartsAt (the sale day) to EndsAt</summary>
+public class WarrantedItemDto
+{
+    /// <summary>Phone or Accessory</summary>
+    public string Kind { get; set; } = "Phone";
+    public int SaleId { get; set; }
+    public string SaleReference { get; set; } = string.Empty;
+    public DateTime SaleDate { get; set; }
+    public string CustomerName { get; set; } = string.Empty;
+    public int ProductId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string? Imei { get; set; }
+    public string? SerialNumber { get; set; }
+    public string? Color { get; set; }
+    public int Quantity { get; set; }
+    public string Warranty { get; set; } = string.Empty;
+    public DateTime StartsAt { get; set; }
+    public DateTime EndsAt { get; set; }
 }

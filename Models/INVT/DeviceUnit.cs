@@ -54,6 +54,13 @@ public class DeviceUnit : ITenantEntity
 
     public DateTime? SoldAt { get; set; }
 
+    /* ---- set when the shop takes the phone out of stock (Status Removed): the ledger books its cost as a loss ---- */
+    public DateTime? RemovedAt { get; set; }
+    [MaxLength(300)]
+    public string? RemovedReason { get; set; }
+    [MaxLength(150)]
+    public string? RemovedBy { get; set; }
+
     /* ---- what the phone reported when it was received ---- */
 
     [Column(TypeName = "decimal(5,1)")]
@@ -73,6 +80,15 @@ public class DeviceUnit : ITenantEntity
     /// <summary>For an iPhone, whether it is registered with the PTA: PTA, Non-PTA or JV (see DeviceUnitPta)</summary>
     [MaxLength(20)]
     public string? PtaStatus { get; set; }
+
+    /* ---- the warranty the shop gives with this phone (chosen at Mobile Stock In from Warranties), kept as it was then:
+       it runs from the day the phone is sold (Services/SALE/WarrantedItemsService.cs) ---- */
+    [MaxLength(200)]
+    public string? WarrantyName { get; set; }
+    public int? WarrantyDuration { get; set; }
+    /// <summary>Month or Year</summary>
+    [MaxLength(20)]
+    public string? WarrantyPeriod { get; set; }
 
     /// <summary>The USB serial of the phone it was read from</summary>
     [MaxLength(128)]
@@ -99,6 +115,8 @@ public static class DeviceUnitStatus
     public const string InStock = "InStock";
     public const string Sold = "Sold";
     public const string Returned = "Returned";
+    /// <summary>Taken out of stock by the shop (damaged, lost, a test entry ...): its purchase cost is a loss in the ledger</summary>
+    public const string Removed = "Removed";
 }
 
 /// <summary>

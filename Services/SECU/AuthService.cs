@@ -72,6 +72,8 @@ public class AuthService : IAuthService
 
             // Seed default form field configs for the new tenant
             await _formFieldConfigService.SeedDefaultsAsync(tenant.Id);
+            // the categories, brands and units of a phone and accessories shop (Services/INVT/ShopLookupSeed.cs)
+            await ShopLookupSeed.SeedAsync(_db, tenant.Id);
 
             await transaction.CommitAsync();
 

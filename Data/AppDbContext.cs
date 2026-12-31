@@ -62,6 +62,7 @@ public class AppDbContext : DbContext
     public DbSet<ProductPurchasePrice> ProductPurchasePrices => Set<ProductPurchasePrice>();
     /// <summary>Single phones in stock, each with its serial / IMEI (Mobile Stock In)</summary>
     public DbSet<DeviceUnit> DeviceUnits => Set<DeviceUnit>();
+    public DbSet<StockWriteOff> StockWriteOffs => Set<StockWriteOff>();
     /// <summary>Pictures of phone models, shared by every company (Services/INVT/PhoneImageCatalog.cs)</summary>
     public DbSet<PhoneModelImage> PhoneModelImages => Set<PhoneModelImage>();
 
@@ -149,6 +150,12 @@ public class AppDbContext : DbContext
             e.HasIndex(d => d.PurchaseId);
             e.HasIndex(d => d.SaleId);
             e.Property(d => d.Status).HasDefaultValue(DeviceUnitStatus.InStock);
+        });
+        // accessories taken out of stock (their cost is a loss)
+        modelBuilder.Entity<StockWriteOff>(e =>
+        {
+            e.HasOne(w => w.Product).WithMany().HasForeignKey(w => w.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(w => w.ProductId);
         });
 
         // ProductImage -> Product

@@ -36,8 +36,8 @@ public class MobileStockTests
         Assert.Equal("MT6789", product.Chipset);
         Assert.Equal(2, product.Quantity);
         Assert.Equal(60000, product.Price);
-        Assert.Equal(DeviceUnitService.DefaultCategory, product.Category);
-        Assert.True(t.Db.Categories.Any(c => c.Name == DeviceUnitService.DefaultCategory));
+        Assert.Null(product.Category);                 // no "Mobile Phones" category
+        Assert.Empty(t.Db.Categories);
         Assert.True(t.Db.Brands.Any(b => b.Value == "vivo"));
 
         var purchase = t.Db.Purchases.Include(p => p.Items).Single();
@@ -125,6 +125,20 @@ public class MobileStockTests
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => new DeviceUnitService(t.Db).ReceiveAsync(Receive(Iphone("F2LX1", pta)), null));
         Assert.Contains("PTA", ex.Message);
         Assert.Empty(t.Db.DeviceUnits);
+    }
+
+    [Fact]
+    public async Task An_iphone_without_a_colour_is_refused_and_an_android_is_not()
+    {
+        using var t = new TestDb();
+        var phone = Iphone("F2LX1", "PTA");
+        phone.Color = " ";
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => new DeviceUnitService(t.Db).ReceiveAsync(Receive(phone), null));
+        Assert.Contains("colour", ex.Message);
+        var android = Phone("SN1");
+        android.Color = null;
+        await new DeviceUnitService(t.Db).ReceiveAsync(Receive(android), null);
+        Assert.Single(t.Db.DeviceUnits);
     }
 
     [Fact]
@@ -228,6 +242,32 @@ public class MobileStockTests
         await DeviceUnitService.UndoReturnAsync(t.Db, receipt.PurchaseId, new[] { (sn2.PurchaseItemId!.Value, (int?)productId, 1) });
         t.Fresh();
         Assert.Equal(DeviceUnitStatus.InStock, t.Db.DeviceUnits.Single(u => u.SerialNumber == "SN2").Status);
+    }
+
+    [Fact]
+    public async Task The_colour_set_on_a_phone_product_goes_to_its_phones_without_one_and_the_list_shows_their_colours()
+    {
+        using var t = new TestDb();
+        var product = new Product { ProductName = "Apple iPhone 14 128GB", Brand = "apple", Model = "iPhone 14", StorageGb = 128, IsMobileDevice = true, ProductType = "single", Price = 1, Quantity = 2 };
+        t.Db.Products.Add(product);
+        await t.Db.SaveChangesAsync();
+        t.Db.DeviceUnits.AddRange(
+            new DeviceUnit { ProductId = product.Id, SerialNumber = "A1", Status = DeviceUnitStatus.InStock, ReceivedAt = DateTime.UtcNow },
+            new DeviceUnit { ProductId = product.Id, SerialNumber = "A2", Color = "Yellow", Status = DeviceUnitStatus.InStock, ReceivedAt = DateTime.UtcNow });
+        await t.Db.SaveChangesAsync();
+        var id = product.Id;
+        t.Fresh();
+
+        await new ProductService(t.Db, null!).UpdateAsync(id, new ReactPosApi.Controllers.ProductFormModel
+        {
+            ProductName = "Apple iPhone 14 128GB", Brand = "apple", Model = "iPhone 14", Color = "Blue", IsMobileDevice = true, StorageGb = 128, Price = 1,
+        });
+        t.Fresh();
+        Assert.Equal("Blue", t.Db.DeviceUnits.Single(u => u.SerialNumber == "A1").Color);
+        Assert.Equal("Yellow", t.Db.DeviceUnits.Single(u => u.SerialNumber == "A2").Color);   // a phone's own colour is kept
+        Assert.Equal("/iphone-catalog/iphone-14--blue.webp", t.Db.ProductImages.Single(i => i.ProductId == id).ImagePath);
+        var dto = await new ProductService(t.Db, null!).GetByIdAsync(id);
+        Assert.Equal(new[] { "Blue", "Yellow" }, dto!.PhoneColors);
     }
 
     [Fact]

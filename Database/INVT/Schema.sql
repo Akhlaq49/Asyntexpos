@@ -122,6 +122,51 @@ IF COL_LENGTH('INVT_DEVC', 'PurchaseItemId') IS NULL
   ALTER TABLE [INVT_DEVC] ADD [PurchaseItemId] int NULL;
 GO
 
+-- a phone the shop took out of stock (Status Removed): when, why and by whom; its cost is a loss in the ledger
+-- the warranty given with a phone (chosen at Mobile Stock In); it runs from the day the phone is sold
+IF COL_LENGTH('INVT_DEVC', 'WarrantyName') IS NULL
+  ALTER TABLE [INVT_DEVC] ADD [WarrantyName] nvarchar(200) NULL;
+GO
+IF COL_LENGTH('INVT_DEVC', 'WarrantyDuration') IS NULL
+  ALTER TABLE [INVT_DEVC] ADD [WarrantyDuration] int NULL;
+GO
+IF COL_LENGTH('INVT_DEVC', 'WarrantyPeriod') IS NULL
+  ALTER TABLE [INVT_DEVC] ADD [WarrantyPeriod] nvarchar(20) NULL;
+GO
+
+IF COL_LENGTH('INVT_DEVC', 'RemovedAt') IS NULL
+  ALTER TABLE [INVT_DEVC] ADD [RemovedAt] datetime2 NULL;
+GO
+IF COL_LENGTH('INVT_DEVC', 'RemovedReason') IS NULL
+  ALTER TABLE [INVT_DEVC] ADD [RemovedReason] nvarchar(300) NULL;
+GO
+IF COL_LENGTH('INVT_DEVC', 'RemovedBy') IS NULL
+  ALTER TABLE [INVT_DEVC] ADD [RemovedBy] nvarchar(150) NULL;
+GO
+
+-- accessories taken out of stock for good (Models/INVT/StockWriteOff.cs): their cost is a loss in the ledger
+IF OBJECT_ID('INVT_SWOF', 'U') IS NULL
+  CREATE TABLE [INVT_SWOF] (
+    [Id] int NOT NULL IDENTITY,
+    [TenantId] int NOT NULL,
+    [ProductId] int NOT NULL,
+    [Quantity] int NOT NULL,
+    [Reason] nvarchar(300) NOT NULL,
+    [RemovedBy] nvarchar(150) NULL,
+    [RemovedAt] datetime2 NOT NULL,
+    [CreatedAt] datetime2 NOT NULL,
+    [DeletedAt] datetime2 NULL,
+    [DeletedBy] nvarchar(150) NULL,
+    [IsDeleted] bit NOT NULL,
+    CONSTRAINT [PK_INVT_SWOF] PRIMARY KEY ([Id]),
+    CONSTRAINT [FK_INVT_SWOF_INVT_PROD_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [INVT_PROD] ([Id]) ON DELETE NO ACTION
+  );
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE [name] = 'IX_INVT_SWOF_ProductId' AND [object_id] = OBJECT_ID('INVT_SWOF'))
+  CREATE INDEX [IX_INVT_SWOF_ProductId] ON [INVT_SWOF] ([ProductId]);
+GO
+
 -- an iPhone's PTA status: PTA, Non-PTA or JV (DeviceUnitPta)
 IF COL_LENGTH('INVT_DEVC', 'PtaStatus') IS NULL
   ALTER TABLE [INVT_DEVC] ADD [PtaStatus] nvarchar(20) NULL;

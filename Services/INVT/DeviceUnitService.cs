@@ -13,6 +13,7 @@ public interface IDeviceUnitService
     Task<List<DeviceUnitDto>> ListAsync(string? status, string? search, int? productId);
     Task<DeviceUnitDto?> FindAsync(string? serial, string? imei);
     Task<MobileProductMatchDto?> MatchAsync(string? brand, string? model, int? ramGb, int? storageGb);
+    Task<DeviceUnitDto> RemoveFromStockAsync(int id, string? reason, string? removedBy);
 }
 
 /// <summary>
@@ -23,7 +24,8 @@ public interface IDeviceUnitService
 /// </summary>
 public class DeviceUnitService : IDeviceUnitService
 {
-    public const string DefaultCategory = "Mobile Phones";
+    /// <summary>A phone gets no category unless one is chosen: the shop has no "Mobile Phones" category</summary>
+    public const string? DefaultCategory = null;
     public const string ReferencePrefix = "MSI-";
 
     private static readonly Regex ImeiPattern = new(@"^\d{14,16}$", RegexOptions.Compiled);
@@ -50,6 +52,7 @@ public class DeviceUnitService : IDeviceUnitService
 
         var units = dto.Units.Select((u, i) => Clean(u, i + 1)).ToList();
         await CheckNotInStockAsync(units);
+        var warranties = await WarrantiesOfAsync(dto.Units, units);
 
         using var transaction = _db.Database.CurrentTransaction == null ? await _db.Database.BeginTransactionAsync() : null;
 
@@ -68,8 +71,8 @@ public class DeviceUnitService : IDeviceUnitService
         }
         await EnsureLookupsAsync(products);
         await _db.SaveChangesAsync();
-        // an iPhone whose product has no picture gets its model's (Services/INVT/PhoneImageCatalog.cs)
-        if (await PhoneImageCatalog.AttachAsync(_db, products, _imageBaseUrl) > 0) await _db.SaveChangesAsync();
+        // an iPhone whose product has no picture gets the photo of its model in its colour (Services/INVT/PhoneImageCatalog.cs)
+        if (await PhoneImageCatalog.AttachAsync(_db, units.Select(u => (u.Product!, u.Color)), _imageBaseUrl) > 0) await _db.SaveChangesAsync();
 
         var total = Math.Round(units.Sum(u => u.Cost), 2);
         var purchase = new Purchase
@@ -121,12 +124,15 @@ public class DeviceUnitService : IDeviceUnitService
             PurchaseCost = u.Cost,
             SupplierName = supplier,
             PurchaseId = purchase.Id,
-            BatteryHealthPercent = u.Source.BatteryHealthPercent is >= 0 and <= 200 ? Math.Round(u.Source.BatteryHealthPercent.Value, 1) : null,
+            BatteryHealthPercent = u.Source.BatteryHealthPercent is >= 0 and <= 200 ? Math.Round(u.Source.BatteryHealthPercent.Value, MidpointRounding.AwayFromZero) : null,
             BatteryCycleCount = u.Source.BatteryCycleCount is >= 0 ? u.Source.BatteryCycleCount : null,
             OsVersion = Cut(u.Source.OsVersion, 60),
             BuildNumber = Cut(u.Source.BuildNumber, 150),
             SecurityPatch = Cut(u.Source.SecurityPatch, 20),
             PtaStatus = u.PtaStatus,
+            WarrantyName = warranties[i]?.Name,
+            WarrantyDuration = warranties[i]?.Duration,
+            WarrantyPeriod = warranties[i]?.Period,
             UsbDeviceId = Cut(u.Source.UsbDeviceId, 128),
             SpecsJson = u.Source.SpecsJson is { Length: > 0 and <= 200_000 } ? u.Source.SpecsJson : null,
             Notes = Cut(u.Source.Notes, 500),
@@ -152,6 +158,26 @@ public class DeviceUnitService : IDeviceUnitService
             ProductsCreated = created,
             Units = saved.Select(ToDto).ToList(),
         };
+    }
+
+    /// <summary>
+    /// The warranty chosen for each phone (by name, from the Warranties page), or null for none. An unknown name, or a
+    /// warranty without a length, is refused so a phone is never sold with a warranty that can't be worked out.
+    /// </summary>
+    private async Task<List<Warranty?>> WarrantiesOfAsync(List<ReceiveMobileUnitDto> sent, List<Incoming> units)
+    {
+        var names = sent.Select(u => Cut(u.Warranty, 200)).ToList();
+        var wanted = names.Where(n => n != null).Distinct().ToList();
+        var known = wanted.Count == 0 ? new List<Warranty>() : await _db.Warranties.ToListAsync();   // a short list; names match in any case
+        return names.Select((n, i) =>
+        {
+            if (n == null) return null;
+            var w = known.FirstOrDefault(k => k.Name.Equals(n, StringComparison.OrdinalIgnoreCase))
+                ?? throw new BusinessRuleException($"{units[i].Label}: the warranty \"{n}\" is not on the Warranties page.");
+            if (w.Duration <= 0 || WarrantyTerms.End(DateTime.Today, w.Duration, w.Period) == null)
+                throw new BusinessRuleException($"{units[i].Label}: the warranty \"{w.Name}\" has no length; set it on the Warranties page.");
+            return w;
+        }).ToList();
     }
 
     /// <summary>A unit being received, checked and trimmed</summary>
@@ -190,6 +216,8 @@ public class DeviceUnitService : IDeviceUnitService
         var pta = PtaStatus(u.PtaStatus)
             ?? (string.IsNullOrWhiteSpace(u.PtaStatus) ? null : throw new BusinessRuleException($"{label}: the PTA status must be PTA, Non-PTA or JV."));
         if (pta == null && IsIphone(specs)) throw new BusinessRuleException($"{label}: choose whether this iPhone is PTA, Non-PTA or JV.");
+        // the colour picks the iPhone's photo (POS and website): without it the phone has no picture
+        if (Cut(u.Color, 100) == null && IsIphone(specs)) throw new BusinessRuleException($"{label}: choose the colour of this iPhone (its photo is picked by colour).");
         return new Incoming
         {
             Source = u, Specs = specs, Serial = serial, Imei = imei, Imei2 = imei2, Color = Cut(u.Color, 100),
@@ -463,16 +491,55 @@ public class DeviceUnitService : IDeviceUnitService
         SaleId = r.Unit.SaleId,
         SaleReference = r.SaleRef,
         SoldAt = r.Unit.SoldAt,
+        RemovedAt = r.Unit.RemovedAt,
+        RemovedReason = r.Unit.RemovedReason,
+        RemovedBy = r.Unit.RemovedBy,
         BatteryHealthPercent = r.Unit.BatteryHealthPercent,
         BatteryCycleCount = r.Unit.BatteryCycleCount,
         OsVersion = r.Unit.OsVersion,
         BuildNumber = r.Unit.BuildNumber,
         SecurityPatch = r.Unit.SecurityPatch,
         PtaStatus = r.Unit.PtaStatus,
+        Warranty = WarrantyTerms.Describe(r.Unit.WarrantyName, r.Unit.WarrantyDuration, r.Unit.WarrantyPeriod),
         Notes = r.Unit.Notes,
         ReceivedAt = r.Unit.ReceivedAt,
         CreatedBy = r.Unit.CreatedBy,
     };
+
+    // ─────────────── taken out of stock ───────────────
+
+    /// <summary>
+    /// Takes a phone in stock out of stock for good (damaged, lost or stolen, a test entry ...): it can no longer be sold
+    /// or returned, its product counts one less, and the ledger books its purchase cost as a loss (Stock written off).
+    /// The reason is required. The phone stays on record (Phones (IMEI), status Removed).
+    /// </summary>
+    public async Task<DeviceUnitDto> RemoveFromStockAsync(int id, string? reason, string? removedBy)
+    {
+        var why = Cut(reason?.Trim(), 300);
+        if (string.IsNullOrWhiteSpace(why) || why.Length < 3) throw new BusinessRuleException("Write why the phone is taken out of stock (damaged, lost, test entry ...).");
+        var unit = await _db.DeviceUnits.FirstOrDefaultAsync(u => u.Id == id) ?? throw new BusinessRuleException("This phone was not found.");
+        if (unit.Status != DeviceUnitStatus.InStock)
+            throw new BusinessRuleException(unit.Status switch
+            {
+                DeviceUnitStatus.Sold => "This phone is sold: it is not in stock.",
+                DeviceUnitStatus.Returned => "This phone was returned to the supplier: it is not in stock.",
+                DeviceUnitStatus.Removed => "This phone was already taken out of stock.",
+                _ => "This phone is not in stock.",
+            });
+
+        unit.Status = DeviceUnitStatus.Removed;
+        unit.RemovedAt = DateTime.UtcNow;
+        unit.RemovedReason = why;
+        unit.RemovedBy = Cut(removedBy, 150);
+        var product = await _db.Products.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == unit.ProductId);
+        if (product != null)
+        {
+            product.Quantity = Math.Max(0, product.Quantity - 1);
+            product.UpdatedAt = DateTime.UtcNow;
+        }
+        await _db.SaveChangesAsync();   // the ledger posts the loss (Services/ACCT/LedgerPoster.cs StockRemoval)
+        return (await ListAsync(null, null, unit.ProductId)).First(u => u.Id == unit.Id);
+    }
 
     // ─────────────── sales and purchases that move units ───────────────
 
