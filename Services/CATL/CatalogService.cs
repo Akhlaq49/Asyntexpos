@@ -143,9 +143,14 @@ public class CatalogService
         var products = await _db.CatalogProducts.AsNoTracking().OrderBy(p => p.Name).ToListAsync(ct);
         var skus = (await _db.Products.AsNoTracking().Where(p => p.IsDefaultSku && p.CatalogProductId != null)
             .Select(p => new { p.Id, p.ProductName, p.CatalogProductId }).ToListAsync(ct)).ToDictionary(p => p.CatalogProductId!.Value);
-        var quantities = tier == null ? new Dictionary<int, Dictionary<string, decimal>>()
-            : (await _db.CatalogPackageLines.AsNoTracking().Where(l => l.TierId == tier.Id).ToListAsync(ct))
+        async Task<Dictionary<int, Dictionary<string, decimal>>> TierQuantities(CatalogTier? t) => t == null ? new()
+            : (await _db.CatalogPackageLines.AsNoTracking().Where(l => l.TierId == t.Id).ToListAsync(ct))
                 .GroupBy(l => l.CatalogProductId).ToDictionary(g => g.Key, g => g.ToDictionary(l => l.PackageSizeId.ToString(), l => l.Quantity));
+        var quantities = await TierQuantities(tier);
+        // the other plan's package: a group this plan's package leaves empty takes its figures (the reader maps them
+        // to this plan's products of the same kind, e.g. Standard 3-gang switches -> Premium 3-gang switches)
+        var otherTier = tiers.FirstOrDefault(t => t.Code == (plan == Premium ? Standard : Premium));
+        var otherQuantities = tier == null || otherTier == null ? new() : await TierQuantities(otherTier);
         var rules = (await _db.CatalogDrawingRuleItems.AsNoTracking().OrderBy(r => r.Rank).ThenBy(r => r.Id).ToListAsync(ct))
             .GroupBy(r => r.RuleName).ToDictionary(g => g.Key, g => g.GroupBy(r => r.Gang).ToDictionary(x => x.Key, x => x.Select(r => r.CatalogProductId).ToList()));
 
@@ -165,6 +170,7 @@ public class CatalogService
                     productId = sku?.Id,                 // the default SKU: what the quotation adds
                     productName = sku?.ProductName,
                     quantities = quantities.GetValueOrDefault(p.Id) ?? new Dictionary<string, decimal>(),
+                    otherQuantities = otherQuantities.GetValueOrDefault(p.Id) ?? new Dictionary<string, decimal>(),
                 };
             }),
             lines = families.Select(f => new { f.Name, groupName = groups.GetValueOrDefault(f.GroupId), usage = Usage(f.Id) }),
