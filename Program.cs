@@ -126,7 +126,11 @@ builder.Services.AddCors(options =>
                 "https://aanduwholesellerllc.com",
                 "http://aanduwholesellerllc.com",
                 "https://faizmart.co.uk",
-                "http://faizmart.co.uk"
+                "http://faizmart.co.uk",
+                "http://DaudTech.asyntexconsultancy.com",
+                "https://DaudTech.asyntexconsultancy.com",
+                "http://daudtech1.asyntexconsultancy.com",
+                "https://daudtech1.asyntexconsultancy.com"
 
             )
             .AllowAnyHeader()
