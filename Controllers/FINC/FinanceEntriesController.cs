@@ -75,10 +75,10 @@ public class FinanceEntriesController : ControllerBase
         {
             Type = type, Name = name, Amount = amount,
             Method = type == FinanceEntryType.Depreciation ? "-" : string.IsNullOrWhiteSpace(dto.Method) ? "Cash" : dto.Method.Trim()[..Math.Min(30, dto.Method.Trim().Length)],
-            Date = dto.Date ?? DateTime.UtcNow,
+            Date = dto.Date ?? AppClock.UtcNow,
             Reference = string.IsNullOrWhiteSpace(dto.Reference) ? null : dto.Reference.Trim()[..Math.Min(60, dto.Reference.Trim().Length)],
             Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim()[..Math.Min(500, dto.Notes.Trim().Length)],
-            CreatedBy = User.FindFirstValue(ClaimTypes.Name), CreatedAt = DateTime.UtcNow,
+            CreatedBy = User.FindFirstValue(ClaimTypes.Name), CreatedAt = AppClock.UtcNow,
         };
         _db.FinanceEntries.Add(entry);
         await _db.SaveChangesAsync();

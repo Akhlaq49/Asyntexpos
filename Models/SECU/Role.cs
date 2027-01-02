@@ -15,5 +15,5 @@ public class Role : ITenantEntity
     /// <summary>Built-in role (Admin): full access, can't be renamed or deleted</summary>
     public bool IsSystem { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 }

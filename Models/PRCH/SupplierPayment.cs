@@ -37,7 +37,7 @@ public class SupplierPayment : ITenantEntity
     [MaxLength(60)]
     public string? PaymentRef { get; set; }
 
-    public DateTime Date { get; set; } = DateTime.UtcNow;
+    public DateTime Date { get; set; } = AppClock.UtcNow;
 
     [MaxLength(500)]
     public string? Notes { get; set; }
@@ -45,5 +45,5 @@ public class SupplierPayment : ITenantEntity
     [MaxLength(150)]
     public string? CreatedBy { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 }

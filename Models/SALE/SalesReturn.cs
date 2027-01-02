@@ -42,8 +42,8 @@ public class SalesReturn : ITenantEntity
     [MaxLength(30)]
     public string PaymentStatus { get; set; } = "Unpaid"; // Paid, Unpaid, Overdue
 
-    public DateTime ReturnDate { get; set; } = DateTime.UtcNow;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime ReturnDate { get; set; } = AppClock.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 
     public List<SalesReturnItem> Items { get; set; } = new();
 

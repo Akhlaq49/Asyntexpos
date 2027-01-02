@@ -125,9 +125,9 @@ public class Product : ITenantEntity
     /// <summary>The website shows its price; off: "Ask for price" on WhatsApp</summary>
     public bool ShowPriceOnWebsite { get; set; } = true;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = AppClock.UtcNow;
 
     // Navigation
     public ICollection<ProductImage> Images { get; set; } = new List<ProductImage>();

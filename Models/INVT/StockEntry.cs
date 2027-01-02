@@ -24,7 +24,7 @@ public class StockEntry : ITenantEntity
 
     public int Quantity { get; set; }
 
-    public DateTime Date { get; set; } = DateTime.UtcNow;
+    public DateTime Date { get; set; } = AppClock.UtcNow;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 }

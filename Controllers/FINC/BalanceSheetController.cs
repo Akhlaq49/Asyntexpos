@@ -31,7 +31,7 @@ public class BalanceSheetController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] DateTime? asOf)
     {
-        var today = DateTime.UtcNow.Date;
+        var today = AppClock.UtcNow.Date;
         var date = (asOf ?? today).Date;
         var end = date.AddDays(1);                    // everything up to the end of that day
         var isToday = date >= today;

@@ -27,7 +27,7 @@ public static class RoleCatalog
     {
         if (tenantId <= 0) return;
         if (await db.Roles.IgnoreQueryFilters().NotDeleted().AnyAsync(r => r.TenantId == tenantId)) return;
-        db.Roles.AddRange(Defaults.Select(n => new Role { TenantId = tenantId, Name = n, IsSystem = n == Admin, CreatedAt = DateTime.UtcNow }));
+        db.Roles.AddRange(Defaults.Select(n => new Role { TenantId = tenantId, Name = n, IsSystem = n == Admin, CreatedAt = AppClock.UtcNow }));
         await db.SaveChangesAsync();
     }
 

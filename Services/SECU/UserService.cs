@@ -131,7 +131,7 @@ public class UserService : IUserService
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
             Role = role,
             IsActive = dto.IsActive,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = AppClock.UtcNow
         };
 
         // ── MULTI-TENANCY: If SuperAdmin, create a new tenant for this user ──
@@ -145,7 +145,7 @@ public class UserService : IUserService
                     Name = dto.FullName.Trim(),
                     Email = dto.Email.ToLower().Trim(),
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = AppClock.UtcNow
                 };
                 _db.Tenants.Add(tenant);
                 await _db.SaveChangesAsync(); // Get tenant Id
@@ -220,7 +220,7 @@ public class UserService : IUserService
                     Name = dto.FullName.Trim(),
                     Email = emailLower,
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = AppClock.UtcNow
                 };
                 _db.Tenants.Add(tenant);
                 await _db.SaveChangesAsync();
@@ -281,7 +281,7 @@ public class UserService : IUserService
             if (party.Role == RoleCatalog.SuperAdmin && actorRole != RoleCatalog.SuperAdmin)
                 throw new ArgumentException("Only a SuperAdmin can freeze a SuperAdmin account.");
             party.IsFrozen = true;
-            party.FrozenAt = DateTime.UtcNow;
+            party.FrozenAt = AppClock.UtcNow;
             party.FrozenBy = actorName;
         }
         else

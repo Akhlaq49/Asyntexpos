@@ -29,7 +29,7 @@ public class TaxTypesController : ControllerBase
     {
         var error = await ValidateAsync(dto, null);
         if (error != null) return BadRequest(new { message = error });
-        var entity = new TaxType { Name = dto.Name.Trim(), Description = dto.Description?.Trim(), IsActive = dto.IsActive, CreatedAt = DateTime.UtcNow };
+        var entity = new TaxType { Name = dto.Name.Trim(), Description = dto.Description?.Trim(), IsActive = dto.IsActive, CreatedAt = AppClock.UtcNow };
         _db.TaxTypes.Add(entity);
         await _db.SaveChangesAsync();
         return ToDto(entity);

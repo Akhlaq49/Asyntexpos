@@ -91,8 +91,8 @@ public class PurchasesController : ControllerBase
                 Paid = dto.Paid,
                 Notes = dto.Notes,
                 PaymentStatus = PurchasePaymentRules.Status(dto.Paid, total),
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
+                CreatedAt = AppClock.UtcNow,
+                UpdatedAt = AppClock.UtcNow,
             };
 
             _context.Purchases.Add(purchase);
@@ -104,7 +104,7 @@ public class PurchasesController : ControllerBase
                 {
                     PurchaseId = purchase.Id, Type = PurchasePaymentType.Payment, Amount = dto.Paid, Method = Method(dto.PaymentMethod),
                     Reference = $"{purchase.Reference}-P1", Date = dto.Date, Notes = "Paid when the purchase was recorded",
-                    CreatedBy = User.FindFirstValue(ClaimTypes.Name), CreatedAt = DateTime.UtcNow,
+                    CreatedBy = User.FindFirstValue(ClaimTypes.Name), CreatedAt = AppClock.UtcNow,
                 });
             await _context.SaveChangesAsync();
 
@@ -125,7 +125,7 @@ public class PurchasesController : ControllerBase
                         TaxAmount = itemDto.TaxAmount,
                         UnitCost = itemDto.UnitCost,
                         TotalCost = itemDto.TotalCost,
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = AppClock.UtcNow
                     };
                     _context.PurchaseItems.Add(item);
 
@@ -136,7 +136,7 @@ public class PurchasesController : ControllerBase
                         if (product != null)
                         {
                             product.Quantity += (int)itemDto.Quantity;
-                            product.UpdatedAt = DateTime.UtcNow;
+                            product.UpdatedAt = AppClock.UtcNow;
                         }
                     }
                 }
@@ -206,7 +206,7 @@ public class PurchasesController : ControllerBase
                         if (product != null)
                         {
                             product.Quantity -= (int)oldItem.Quantity;
-                            product.UpdatedAt = DateTime.UtcNow;
+                            product.UpdatedAt = AppClock.UtcNow;
                         }
                     }
                 }
@@ -230,13 +230,13 @@ public class PurchasesController : ControllerBase
                     PurchaseId = purchase.Id, PurchaseOrderId = purchase.PurchaseOrderId,
                     Type = paidDiff > 0 ? PurchasePaymentType.Payment : PurchasePaymentType.Refund, Amount = Math.Abs(paidDiff),
                     Method = Method(dto.PaymentMethod), Reference = $"{dto.Reference}-{(paidDiff > 0 ? "P" : "RF")}{paidRecords.Count + 1}",
-                    Date = DateTime.UtcNow, Notes = "Paid amount changed when the purchase was edited",
-                    CreatedBy = User.FindFirstValue(ClaimTypes.Name), CreatedAt = DateTime.UtcNow,
+                    Date = AppClock.UtcNow, Notes = "Paid amount changed when the purchase was edited",
+                    CreatedBy = User.FindFirstValue(ClaimTypes.Name), CreatedAt = AppClock.UtcNow,
                 });
             purchase.Paid = dto.Paid;
             purchase.Notes = dto.Notes;
             purchase.PaymentStatus = PurchasePaymentRules.Status(dto.Paid, total);
-            purchase.UpdatedAt = DateTime.UtcNow;
+            purchase.UpdatedAt = AppClock.UtcNow;
 
             // Remove old line items
             _context.PurchaseItems.RemoveRange(oldItems);
@@ -258,7 +258,7 @@ public class PurchasesController : ControllerBase
                         TaxAmount = itemDto.TaxAmount,
                         UnitCost = itemDto.UnitCost,
                         TotalCost = itemDto.TotalCost,
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = AppClock.UtcNow
                     };
                     _context.PurchaseItems.Add(item);
 
@@ -269,7 +269,7 @@ public class PurchasesController : ControllerBase
                         if (product != null)
                         {
                             product.Quantity += (int)itemDto.Quantity;
-                            product.UpdatedAt = DateTime.UtcNow;
+                            product.UpdatedAt = AppClock.UtcNow;
                         }
                     }
                 }
@@ -338,7 +338,7 @@ public class PurchasesController : ControllerBase
                         {
                             product.Quantity -= (int)item.Quantity;
                             if (product.Quantity < 0) product.Quantity = 0;
-                            product.UpdatedAt = DateTime.UtcNow;
+                            product.UpdatedAt = AppClock.UtcNow;
                         }
                     }
                 }

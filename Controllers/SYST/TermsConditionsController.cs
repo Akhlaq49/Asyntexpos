@@ -31,7 +31,7 @@ public class TermsConditionsController : ControllerBase
     {
         var row = await GetOrCreateAsync();
         row.Content = (dto.Content ?? string.Empty).Trim();
-        row.UpdatedAt = DateTime.UtcNow;
+        row.UpdatedAt = AppClock.UtcNow;
         row.UpdatedBy = User.FindFirstValue(ClaimTypes.Name);
         await _db.SaveChangesAsync();
         return new TermsConditionsDto(row.Content, row.UpdatedAt, row.UpdatedBy);
@@ -42,7 +42,7 @@ public class TermsConditionsController : ControllerBase
     {
         var row = await _db.TermsConditions.FirstOrDefaultAsync();
         if (row != null) return row;
-        row = new TermsConditions { Content = DefaultTermsConditions.Text.Trim(), UpdatedAt = DateTime.UtcNow };
+        row = new TermsConditions { Content = DefaultTermsConditions.Text.Trim(), UpdatedAt = AppClock.UtcNow };
         _db.TermsConditions.Add(row); // TenantId is set on save
         await _db.SaveChangesAsync();
         return row;

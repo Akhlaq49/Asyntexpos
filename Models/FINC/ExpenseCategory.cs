@@ -18,7 +18,7 @@ public class ExpenseCategory : ITenantEntity
     [Required, MaxLength(20)]
     public string Status { get; set; } = "active";
 
-    public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedOn { get; set; } = AppClock.UtcNow;
 
     // Navigation
     public ICollection<Expense> Expenses { get; set; } = new List<Expense>();

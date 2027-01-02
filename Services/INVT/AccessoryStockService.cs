@@ -57,7 +57,7 @@ public class AccessoryStockService : IAccessoryStockService
         var paid = Math.Round(dto.Paid, 2);
         if (paid < 0) throw new BusinessRuleException("The amount paid can't be negative.");
         if (paid > total) throw new BusinessRuleException($"The amount paid ({paid:N2}) is more than the total ({total:N2}).");
-        var date = dto.Date ?? DateTime.UtcNow;
+        var date = dto.Date ?? AppClock.UtcNow;
 
         using var transaction = _db.Database.CurrentTransaction == null ? await _db.Database.BeginTransactionAsync() : null;
 
@@ -66,7 +66,7 @@ public class AccessoryStockService : IAccessoryStockService
         foreach (var p in priced)
         {
             p.Product.Quantity += p.Quantity;
-            p.Product.UpdatedAt = DateTime.UtcNow;
+            p.Product.UpdatedAt = AppClock.UtcNow;
         }
 
         var purchase = new Purchase
@@ -80,8 +80,8 @@ public class AccessoryStockService : IAccessoryStockService
             Paid = paid,
             PaymentStatus = PurchasePaymentRules.Status(paid, total),
             Notes = DeviceUnitService.Cut(dto.Notes, 500) ?? $"Accessories Stock In: {priced.Sum(p => p.Quantity)} item(s)",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
+            CreatedAt = AppClock.UtcNow,
+            UpdatedAt = AppClock.UtcNow,
             Items = priced.Select(p => new PurchaseItem
             {
                 ProductId = p.Product.Id,
@@ -90,7 +90,7 @@ public class AccessoryStockService : IAccessoryStockService
                 PurchasePrice = p.Cost,
                 UnitCost = p.Cost,
                 TotalCost = p.Total,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = AppClock.UtcNow,
             }).ToList(),
         };
         _db.Purchases.Add(purchase);
@@ -101,7 +101,7 @@ public class AccessoryStockService : IAccessoryStockService
             {
                 PurchaseId = purchase.Id, Type = PurchasePaymentType.Payment, Amount = paid,
                 Method = DeviceUnitService.PaymentMethod(dto.PaymentMethod), Reference = $"{purchase.Reference}-P1", Date = date,
-                Notes = "Paid when the items were received", CreatedBy = DeviceUnitService.Cut(receivedBy, 150), CreatedAt = DateTime.UtcNow,
+                Notes = "Paid when the items were received", CreatedBy = DeviceUnitService.Cut(receivedBy, 150), CreatedAt = AppClock.UtcNow,
             });
         await _db.SaveChangesAsync();
 
@@ -143,11 +143,11 @@ public class AccessoryStockService : IAccessoryStockService
         var row = new StockWriteOff
         {
             TenantId = product.TenantId, ProductId = product.Id, Quantity = dto.Quantity, Reason = reason,
-            RemovedBy = string.IsNullOrEmpty(by) ? null : by.Length > 150 ? by[..150] : by, RemovedAt = DateTime.UtcNow,
+            RemovedBy = string.IsNullOrEmpty(by) ? null : by.Length > 150 ? by[..150] : by, RemovedAt = AppClock.UtcNow,
         };
         _db.StockWriteOffs.Add(row);
         product.Quantity -= dto.Quantity;
-        product.UpdatedAt = DateTime.UtcNow;
+        product.UpdatedAt = AppClock.UtcNow;
         await _db.SaveChangesAsync();   // the ledger posts the loss
 
         var cost = (await StockCost.LoadAsync(_db, product.TenantId, new HashSet<int> { product.Id }, CancellationToken.None)).WriteOffLine(row.Id);

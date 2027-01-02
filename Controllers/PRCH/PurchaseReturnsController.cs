@@ -109,7 +109,7 @@ public class PurchaseReturnsController : ControllerBase
             return BadRequest(new { message = $"Deducted + refunded can't be more than the value returned (Rs {total:N2})." });
 
         var user = User.FindFirstValue(ClaimTypes.Name);
-        var date = dto.ReturnDate ?? DateTime.UtcNow;
+        var date = dto.ReturnDate ?? AppClock.UtcNow;
         using var transaction = await _db.Database.BeginTransactionAsync();
         try
         {
@@ -119,14 +119,14 @@ public class PurchaseReturnsController : ControllerBase
                 PurchaseId = purchase.Id, PurchaseReference = purchase.Reference, PurchaseOrderId = purchase.PurchaseOrderId,
                 SupplierName = purchase.SupplierName, ReturnDate = date,
                 Total = total, Credited = credit, Refunded = refund,
-                Notes = Clip(dto.Notes, 500), CreatedBy = user, CreatedAt = DateTime.UtcNow,
+                Notes = Clip(dto.Notes, 500), CreatedBy = user, CreatedAt = AppClock.UtcNow,
                 Items = items,
             };
             if (refund > 0)
                 entity.Refunds.Add(new PurchaseReturnRefund
                 {
                     Amount = refund, Method = Clip(dto.RefundMethod, 30) ?? "Cash", Date = date,
-                    Notes = "Refunded when the goods were returned", CreatedBy = user, CreatedAt = DateTime.UtcNow,
+                    Notes = "Refunded when the goods were returned", CreatedBy = user, CreatedAt = AppClock.UtcNow,
                 });
             _db.PurchaseReturns.Add(entity);
 
@@ -134,7 +134,7 @@ public class PurchaseReturnsController : ControllerBase
             var productIds = items.Where(i => i.ProductId != null).Select(i => i.ProductId!.Value).Distinct().ToList();
             var products = await _db.Products.Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
             foreach (var i in items)
-                if (i.ProductId != null && products.TryGetValue(i.ProductId.Value, out var p)) { p.Quantity -= i.Quantity; p.UpdatedAt = DateTime.UtcNow; }
+                if (i.ProductId != null && products.TryGetValue(i.ProductId.Value, out var p)) { p.Quantity -= i.Quantity; p.UpdatedAt = AppClock.UtcNow; }
 
             // phones received with Mobile Stock In: the returned units leave stock too
             await _db.SaveChangesAsync();
@@ -148,7 +148,7 @@ public class PurchaseReturnsController : ControllerBase
                 {
                     PurchaseId = purchase.Id, PurchaseOrderId = purchase.PurchaseOrderId, Type = PurchasePaymentType.Payment, Amount = credit,
                     Method = PurchasePaymentRules.ReturnCredit, Reference = entity.Reference, Date = date,
-                    Notes = $"Goods returned ({entity.Reference}) - deducted from the amount owed", CreatedBy = user, CreatedAt = DateTime.UtcNow,
+                    Notes = $"Goods returned ({entity.Reference}) - deducted from the amount owed", CreatedBy = user, CreatedAt = AppClock.UtcNow,
                 });
                 await _db.SaveChangesAsync();
                 await RecalculatePaidAsync(purchase);
@@ -181,8 +181,8 @@ public class PurchaseReturnsController : ControllerBase
         if (amount > due) return BadRequest(new { message = due <= 0 ? $"{r.Reference} is already settled." : $"Only Rs {due:N2} is still to come back on {r.Reference}." });
         r.Refunds.Add(new PurchaseReturnRefund
         {
-            Amount = amount, Method = Clip(dto.Method, 30) ?? "Cash", Reference = Clip(dto.Reference, 60), Date = dto.Date ?? DateTime.UtcNow,
-            Notes = Clip(dto.Notes, 500), CreatedBy = User.FindFirstValue(ClaimTypes.Name), CreatedAt = DateTime.UtcNow,
+            Amount = amount, Method = Clip(dto.Method, 30) ?? "Cash", Reference = Clip(dto.Reference, 60), Date = dto.Date ?? AppClock.UtcNow,
+            Notes = Clip(dto.Notes, 500), CreatedBy = User.FindFirstValue(ClaimTypes.Name), CreatedAt = AppClock.UtcNow,
         });
         r.Refunded += amount;
         await _db.SaveChangesAsync();
@@ -201,7 +201,7 @@ public class PurchaseReturnsController : ControllerBase
             var productIds = r.Items.Where(i => i.ProductId != null).Select(i => i.ProductId!.Value).Distinct().ToList();
             var products = await _db.Products.Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
             foreach (var i in r.Items)
-                if (i.ProductId != null && products.TryGetValue(i.ProductId.Value, out var p)) { p.Quantity += i.Quantity; p.UpdatedAt = DateTime.UtcNow; }
+                if (i.ProductId != null && products.TryGetValue(i.ProductId.Value, out var p)) { p.Quantity += i.Quantity; p.UpdatedAt = AppClock.UtcNow; }
 
             var credits = await _db.PurchasePayments
                 .Where(p => p.PurchaseId == r.PurchaseId && p.Method == PurchasePaymentRules.ReturnCredit && p.Reference == r.Reference).ToListAsync();
@@ -227,7 +227,7 @@ public class PurchaseReturnsController : ControllerBase
         var records = await _db.PurchasePayments.Where(p => p.PurchaseId == purchase.Id).ToListAsync();
         purchase.Paid = PurchasePaymentRules.NetPaid(records);
         purchase.PaymentStatus = PurchasePaymentRules.Status(purchase.Paid, purchase.Total);
-        purchase.UpdatedAt = DateTime.UtcNow;
+        purchase.UpdatedAt = AppClock.UtcNow;
     }
 
     private async Task<PurchaseLookup> BuildLookupAsync(Purchase purchase)

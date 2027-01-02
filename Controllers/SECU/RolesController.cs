@@ -43,7 +43,7 @@ public class RolesController : ControllerBase
         await RoleCatalog.EnsureDefaultsAsync(_db, _db.CurrentTenantId);
         var (name, error) = await ValidateAsync(dto.Name, null);
         if (error != null) return BadRequest(new { message = error });
-        var role = new Role { Name = name!, CreatedAt = DateTime.UtcNow };
+        var role = new Role { Name = name!, CreatedAt = AppClock.UtcNow };
         _db.Roles.Add(role);
         await _db.SaveChangesAsync();
         return Ok(new RoleDto(role.Id, role.Name, false, 0));

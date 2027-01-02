@@ -100,7 +100,7 @@ public class Party : ITenantEntity
     [MaxLength(150)]
     public string? FrozenBy { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 
 
 

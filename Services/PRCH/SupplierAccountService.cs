@@ -131,7 +131,7 @@ public class SupplierAccountService
         if (amount <= 0) throw new BusinessRuleException("Enter an amount greater than 0.");
         var method = string.IsNullOrWhiteSpace(dto.Method) ? "Cash" : Cut(dto.Method.Trim(), 30);
         if (method == PurchasePaymentRules.ReturnCredit) throw new BusinessRuleException("Choose how the money was paid.");
-        var date = dto.Date ?? DateTime.UtcNow;
+        var date = dto.Date ?? AppClock.UtcNow;
 
         var bills = await BillsOfAsync(name);
         var plan = Plan(bills, amount, dto.Allocations);
@@ -142,7 +142,7 @@ public class SupplierAccountService
             Reference = await NextReferenceAsync(), SupplierId = dto.SupplierId, SupplierName = Cut(name, 150), Amount = amount, Method = method,
             PaymentRef = string.IsNullOrWhiteSpace(dto.PaymentRef) ? null : Cut(dto.PaymentRef.Trim(), 60),
             Date = date, Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : Cut(dto.Notes.Trim(), 500),
-            CreatedBy = createdBy, CreatedAt = DateTime.UtcNow,
+            CreatedBy = createdBy, CreatedAt = AppClock.UtcNow,
         };
         _db.SupplierPayments.Add(payment);
         await _db.SaveChangesAsync();
@@ -168,7 +168,7 @@ public class SupplierAccountService
         {
             var left = unallocated.GetValueOrDefault(payment.Id);
             if (left <= 0) continue;
-            await AllocateAsync(payment, Plan(bills, left, null), DateTime.UtcNow, by);
+            await AllocateAsync(payment, Plan(bills, left, null), AppClock.UtcNow, by);
         }
         await _db.SaveChangesAsync();
         if (transaction != null) await transaction.CommitAsync();
@@ -236,7 +236,7 @@ public class SupplierAccountService
                 PurchaseId = bill.Id, PurchaseOrderId = bill.PurchaseOrderId, SupplierPaymentId = payment.Id,
                 Type = PurchasePaymentType.Payment, Amount = amount, Method = payment.Method,
                 Reference = Cut($"{bill.Reference}-P{count + 1}", 60), Date = date < payment.Date ? payment.Date : date,
-                Notes = $"From {payment.Reference} (payment on account)", CreatedBy = by, CreatedAt = DateTime.UtcNow,
+                Notes = $"From {payment.Reference} (payment on account)", CreatedBy = by, CreatedAt = AppClock.UtcNow,
             });
             await _db.SaveChangesAsync();
             await RefreshAsync(bill.Id);
@@ -251,7 +251,7 @@ public class SupplierAccountService
         var records = await _db.PurchasePayments.Where(p => p.PurchaseId == purchaseId).ToListAsync();
         bill.Paid = PurchasePaymentRules.NetPaid(records);
         bill.PaymentStatus = PurchasePaymentRules.Status(bill.Paid, bill.Total);
-        bill.UpdatedAt = DateTime.UtcNow;
+        bill.UpdatedAt = AppClock.UtcNow;
         await _db.SaveChangesAsync();
     }
 

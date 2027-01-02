@@ -26,6 +26,8 @@ public static class SoftDelete
         typeof(ProductPurchasePrice),
         // pictures of phone models: reference data rewritten on start
         typeof(PhoneModelImage),
+        // the offline desktop app's sync bookkeeping (Services/SYST/Sync)
+        typeof(SyncOutboxOp), typeof(SyncIdMap), typeof(SyncSetting), typeof(SyncAppliedOp),
     };
 
     /// <summary>Soft-deleted types that have a unique index (it gets DeletedKey added)</summary>

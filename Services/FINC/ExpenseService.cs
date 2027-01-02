@@ -10,7 +10,7 @@ public class ExpenseService : IExpenseService
     private readonly AppDbContext _db;
     public ExpenseService(AppDbContext db) => _db = db;
 
-    private static string GenerateReference() => $"EXP-{DateTime.UtcNow:yyyyMMddHHmmss}-{Random.Shared.Next(1000, 9999)}";
+    private static string GenerateReference() => $"EXP-{AppClock.UtcNow:yyyyMMddHHmmss}-{Random.Shared.Next(1000, 9999)}";
 
     public async Task<List<ExpenseDto>> GetAllAsync()
     {

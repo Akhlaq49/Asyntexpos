@@ -207,7 +207,7 @@ public static class PhoneImageCatalog
             if (withPictures.Contains(p.Id)) continue;
             var path = PhotoFor(p.Model, p.ProductName, color ?? p.Color);
             if (path == null) continue;
-            db.ProductImages.Add(new ProductImage { TenantId = p.TenantId, ProductId = p.Id, ImagePath = Address(baseUrl, path), CreatedAt = DateTime.UtcNow });
+            db.ProductImages.Add(new ProductImage { TenantId = p.TenantId, ProductId = p.Id, ImagePath = Address(baseUrl, path), CreatedAt = AppClock.UtcNow });
             withPictures.Add(p.Id);
             added++;
         }

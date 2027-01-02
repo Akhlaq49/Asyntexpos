@@ -27,7 +27,7 @@ public class PurchaseOrder : ITenantEntity
     [MaxLength(30)]
     public string? SupplierPhone { get; set; }
 
-    public DateTime OrderDate { get; set; } = DateTime.UtcNow;
+    public DateTime OrderDate { get; set; } = AppClock.UtcNow;
 
     public DateTime? ExpectedDate { get; set; }
 
@@ -58,9 +58,9 @@ public class PurchaseOrder : ITenantEntity
     [MaxLength(150)]
     public string? CreatedBy { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = AppClock.UtcNow;
 
     /* ---- revisions: PO-0001 (original) -> PO-0001_R1 -> PO-0001_R2; every version is kept ---- */
 

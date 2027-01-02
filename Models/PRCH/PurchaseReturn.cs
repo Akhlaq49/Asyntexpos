@@ -25,7 +25,7 @@ public class PurchaseReturn : ITenantEntity
     [MaxLength(150)]
     public string SupplierName { get; set; } = string.Empty;
 
-    public DateTime ReturnDate { get; set; } = DateTime.UtcNow;
+    public DateTime ReturnDate { get; set; } = AppClock.UtcNow;
 
     /// <summary>Value of the goods returned (their cost + share of the purchase's tax and discount)</summary>
     [Column(TypeName = "decimal(18,2)")]
@@ -44,7 +44,7 @@ public class PurchaseReturn : ITenantEntity
 
     [MaxLength(150)]
     public string? CreatedBy { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 
     public List<PurchaseReturnItem> Items { get; set; } = new();
     public List<PurchaseReturnRefund> Refunds { get; set; } = new();
@@ -93,12 +93,12 @@ public class PurchaseReturnRefund : ITenantEntity
     [MaxLength(60)]
     public string? Reference { get; set; }
 
-    public DateTime Date { get; set; } = DateTime.UtcNow;
+    public DateTime Date { get; set; } = AppClock.UtcNow;
 
     [MaxLength(500)]
     public string? Notes { get; set; }
 
     [MaxLength(150)]
     public string? CreatedBy { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 }

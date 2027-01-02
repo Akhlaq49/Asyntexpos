@@ -129,7 +129,7 @@ public class ProductService : IProductService
     public async Task<ProductDto> CreateAsync(ProductFormModel form)
     {
         // Auto-generate defaults for fields that may be hidden via field visibility config
-        var productName = string.IsNullOrWhiteSpace(form.ProductName) ? $"Product-{DateTime.UtcNow:yyyyMMddHHmmss}" : form.ProductName;
+        var productName = string.IsNullOrWhiteSpace(form.ProductName) ? $"Product-{AppClock.UtcNow:yyyyMMddHHmmss}" : form.ProductName;
         var slug = string.IsNullOrWhiteSpace(form.Slug)
             ? productName.ToLower().Replace(" ", "-").Replace("--", "-")
             : form.Slug;
@@ -242,7 +242,7 @@ public class ProductService : IProductService
             entity.ManufacturedDate = form.ManufacturedDate ?? entity.ManufacturedDate;
             entity.ExpiryDate = form.ExpiryDate ?? entity.ExpiryDate;
             ApplySpecs(entity, form);
-            entity.UpdatedAt = DateTime.UtcNow;
+            entity.UpdatedAt = AppClock.UtcNow;
 
             // a phone product's colour: its phones received without a colour get it, and an iPhone with no picture its photo
             if (entity.IsMobileDevice && entity.Color != null)
@@ -308,8 +308,8 @@ public class ProductService : IProductService
         // and those records are history that must stay
         var entry = _db.Entry(entity);
         entry.Property(SoftDelete.IsDeleted).CurrentValue = true;
-        entry.Property(SoftDelete.DeletedAt).CurrentValue = (DateTime?)DateTime.UtcNow;
-        entity.UpdatedAt = DateTime.UtcNow;
+        entry.Property(SoftDelete.DeletedAt).CurrentValue = (DateTime?)AppClock.UtcNow;
+        entity.UpdatedAt = AppClock.UtcNow;
         await _db.SaveChangesAsync();
         return (true, null);
     }

@@ -90,12 +90,12 @@ public class SaleReturnFromSaleController : ControllerBase
                 GrandTotal = total, Paid = refund, Due = total - refund,
                 Status = "Received",
                 PaymentStatus = refund <= 0 ? "Unpaid" : refund >= total ? "Paid" : "Partial",
-                ReturnDate = dto.ReturnDate ?? DateTime.UtcNow, CreatedAt = DateTime.UtcNow,
+                ReturnDate = dto.ReturnDate ?? AppClock.UtcNow, CreatedAt = AppClock.UtcNow,
                 Items = returnItems,
             };
             _db.SalesReturns.Add(entity);
             foreach (var ri in returnItems)                       // the goods are back in stock
-                if (ri.ProductId != null && products.TryGetValue(ri.ProductId.Value, out var p)) { p.Quantity += ri.Quantity; p.UpdatedAt = DateTime.UtcNow; }
+                if (ri.ProductId != null && products.TryGetValue(ri.ProductId.Value, out var p)) { p.Quantity += ri.Quantity; p.UpdatedAt = AppClock.UtcNow; }
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
             return Ok(new { entity.Id, entity.Reference, entity.GrandTotal, entity.Paid, entity.Due });

@@ -135,7 +135,7 @@ public class LedgerPoster
             foreach (var e in _db.ChangeTracker.Entries().Where(e => e.Entity is JournalEntry or JournalLine or LedgerAccount && e.State != EntityState.Unchanged).ToList())
                 e.State = EntityState.Detached;
             settings.NeedsRebuild = true;
-            settings.LastError = Trim($"{DateTime.UtcNow:u} {ex.GetType().Name}: {ex.Message}", 500);
+            settings.LastError = Trim($"{AppClock.UtcNow:u} {ex.GetType().Name}: {ex.Message}", 500);
             await _db.SaveLedgerAsync(ct);
         }
     }
@@ -225,7 +225,7 @@ public class LedgerPoster
         }
         settings.RulesVersion = RulesVersion;
         settings.NeedsRebuild = false;
-        settings.RebuiltAt = DateTime.UtcNow;
+        settings.RebuiltAt = AppClock.UtcNow;
         settings.LastError = null;
         await _db.SaveLedgerAsync(ct);
     }

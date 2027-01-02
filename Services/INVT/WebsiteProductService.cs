@@ -60,7 +60,7 @@ public class WebsiteProductService : IWebsiteProductService
         {
             if (dto.ShowOnWebsite is bool show) p.ShowOnWebsite = show;
             if (dto.ShowPrice is bool price) p.ShowPriceOnWebsite = price;
-            p.UpdatedAt = DateTime.UtcNow;
+            p.UpdatedAt = AppClock.UtcNow;
         }
         await _db.SaveChangesAsync();
         return products.Count;

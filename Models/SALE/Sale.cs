@@ -55,8 +55,8 @@ public class Sale : ITenantEntity
     /// <summary>Expected payment date. When set, PaymentStatus starts as Pending.</summary>
     public DateTime? ExpectedDate { get; set; }
 
-    public DateTime SaleDate { get; set; } = DateTime.UtcNow;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime SaleDate { get; set; } = AppClock.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 
     public List<SaleItem> Items { get; set; } = new();
     public List<SalePayment> Payments { get; set; } = new();
@@ -106,6 +106,6 @@ public class SalePayment : ITenantEntity
     [MaxLength(500)]
     public string? Description { get; set; }
 
-    public DateTime PaymentDate { get; set; } = DateTime.UtcNow;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime PaymentDate { get; set; } = AppClock.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 }

@@ -57,7 +57,7 @@ public static class PurchasePriceService
             else if (row.UpdatedBy == NotSetBy || (row.UpdatedBy ?? "").StartsWith(FromPurchasePrefix))
             {
                 // not bought (any more): the sale price, no margin
-                cost = StartingPrice(row.Product.Price); by = NotSetBy; at = DateTime.UtcNow;
+                cost = StartingPrice(row.Product.Price); by = NotSetBy; at = AppClock.UtcNow;
             }
             else continue;   // entered by a person (a new product's cost on a purchase order) and not bought yet: kept
             if (row.PurchasePrice == cost && row.UpdatedBy == by) continue;
@@ -108,7 +108,7 @@ public static class PurchasePriceService
             var row = rows[c.ProductId];
             if ((row.UpdatedBy ?? "").StartsWith(FromPurchasePrefix)) continue;   // bought: the purchase decides
             row.PurchasePrice = Math.Round(c.PurchasePrice, 2);
-            row.UpdatedAt = DateTime.UtcNow;
+            row.UpdatedAt = AppClock.UtcNow;
             row.UpdatedBy = who;
         }
         await db.SaveChangesAsync(ct);

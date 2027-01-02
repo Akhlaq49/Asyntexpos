@@ -54,7 +54,7 @@ public static class ShopLookupSeed
     public static async Task<int> SeedAsync(AppDbContext db, int tenantId)
     {
         if (tenantId <= 0) return 0;
-        var now = DateTime.UtcNow;
+        var now = AppClock.UtcNow;
         var cats = (await db.Categories.IgnoreQueryFilters().Where(c => c.TenantId == tenantId).Select(c => new { c.Name, c.Slug }).ToListAsync())
             .SelectMany(c => new[] { c.Name.Trim().ToLowerInvariant(), c.Slug.Trim().ToLowerInvariant() }).ToHashSet();
         var brands = (await db.Brands.IgnoreQueryFilters().Where(b => b.TenantId == tenantId).Select(b => new { b.Value, b.Label }).ToListAsync())

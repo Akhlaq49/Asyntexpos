@@ -48,7 +48,7 @@ public class DeviceUnitService : IDeviceUnitService
         if (dto.Units.Count > 200) throw new BusinessRuleException("Receive at most 200 phones at a time.");
         var paid = Math.Round(dto.Paid, 2);
         if (paid < 0) throw new BusinessRuleException("The amount paid can't be negative.");
-        var date = dto.Date ?? DateTime.UtcNow;
+        var date = dto.Date ?? AppClock.UtcNow;
 
         var units = dto.Units.Select((u, i) => Clean(u, i + 1)).ToList();
         await CheckNotInStockAsync(units);
@@ -66,7 +66,7 @@ public class DeviceUnitService : IDeviceUnitService
             if (!products.Contains(product)) products.Add(product);
             if (u.SalePrice is > 0) product.Price = Math.Round(u.SalePrice.Value, 2);
             product.Quantity += 1;
-            product.UpdatedAt = DateTime.UtcNow;
+            product.UpdatedAt = AppClock.UtcNow;
             u.Product = product;
         }
         await EnsureLookupsAsync(products);
@@ -86,8 +86,8 @@ public class DeviceUnitService : IDeviceUnitService
             Paid = paid,
             PaymentStatus = PurchasePaymentRules.Status(paid, total),
             Notes = Cut(dto.Notes, 500) ?? $"Mobile Stock In: {units.Count} phone(s)",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
+            CreatedAt = AppClock.UtcNow,
+            UpdatedAt = AppClock.UtcNow,
             Items = units.Select(u => new PurchaseItem
             {
                 ProductId = u.Product!.Id,
@@ -96,7 +96,7 @@ public class DeviceUnitService : IDeviceUnitService
                 PurchasePrice = u.Cost,
                 UnitCost = u.Cost,
                 TotalCost = u.Cost,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = AppClock.UtcNow,
             }).ToList(),
         };
         _db.Purchases.Add(purchase);
@@ -107,7 +107,7 @@ public class DeviceUnitService : IDeviceUnitService
             {
                 PurchaseId = purchase.Id, Type = PurchasePaymentType.Payment, Amount = paid,
                 Method = PaymentMethod(dto.PaymentMethod), Reference = $"{purchase.Reference}-P1", Date = date,
-                Notes = "Paid when the phones were received", CreatedBy = Cut(receivedBy, 150), CreatedAt = DateTime.UtcNow,
+                Notes = "Paid when the phones were received", CreatedBy = Cut(receivedBy, 150), CreatedAt = AppClock.UtcNow,
             });
 
         var lines = purchase.Items!.ToList();   // one line per phone, in the same order
@@ -138,7 +138,7 @@ public class DeviceUnitService : IDeviceUnitService
             Notes = Cut(u.Source.Notes, 500),
             ReceivedAt = date,
             CreatedBy = Cut(receivedBy, 150),
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = AppClock.UtcNow,
         }).ToList();
         _db.DeviceUnits.AddRange(entities);
         await _db.SaveChangesAsync();
@@ -174,7 +174,7 @@ public class DeviceUnitService : IDeviceUnitService
             if (n == null) return null;
             var w = known.FirstOrDefault(k => k.Name.Equals(n, StringComparison.OrdinalIgnoreCase))
                 ?? throw new BusinessRuleException($"{units[i].Label}: the warranty \"{n}\" is not on the Warranties page.");
-            if (w.Duration <= 0 || WarrantyTerms.End(DateTime.Today, w.Duration, w.Period) == null)
+            if (w.Duration <= 0 || WarrantyTerms.End(AppClock.Today, w.Duration, w.Period) == null)
                 throw new BusinessRuleException($"{units[i].Label}: the warranty \"{w.Name}\" has no length; set it on the Warranties page.");
             return w;
         }).ToList();
@@ -311,8 +311,8 @@ public class DeviceUnitService : IDeviceUnitService
             IsMobileDevice = true,
             Quantity = 0,
             Price = 0,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
+            CreatedAt = AppClock.UtcNow,
+            UpdatedAt = AppClock.UtcNow,
         };
         FillMissingSpecs(product, s);
         _db.Products.Add(product);
@@ -325,7 +325,7 @@ public class DeviceUnitService : IDeviceUnitService
         var name = string.Join(" ", new[] { brand, model }.Where(x => !string.IsNullOrWhiteSpace(x)));
         if (ramGb != null && storageGb != null) name += $" {ramGb}GB/{storageGb}GB";
         else if (storageGb != null) name += $" {storageGb}GB";
-        return string.IsNullOrWhiteSpace(name) ? $"Phone-{DateTime.UtcNow:yyyyMMddHHmmss}" : name.Trim();
+        return string.IsNullOrWhiteSpace(name) ? $"Phone-{AppClock.UtcNow:yyyyMMddHHmmss}" : name.Trim();
     }
 
     /// <summary>Specs the product doesn't have yet are taken from the phone (what people typed is kept)</summary>
@@ -353,10 +353,10 @@ public class DeviceUnitService : IDeviceUnitService
     {
         foreach (var brand in products.Select(p => p.Brand).Where(b => !string.IsNullOrWhiteSpace(b)).Distinct(StringComparer.OrdinalIgnoreCase))
             if (!await _db.Brands.AnyAsync(b => b.Value == brand))
-                _db.Brands.Add(new Brand { Value = brand!, Label = BrandLabel(brand!, products), Status = "active", CreatedAt = DateTime.UtcNow });
+                _db.Brands.Add(new Brand { Value = brand!, Label = BrandLabel(brand!, products), Status = "active", CreatedAt = AppClock.UtcNow });
         foreach (var category in products.Select(p => p.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase))
             if (!await _db.Categories.AnyAsync(c => c.Name == category))
-                _db.Categories.Add(new Category { Name = category!, Slug = category!.ToLowerInvariant().Replace(" ", "-"), Status = "active", CreatedOn = DateTime.UtcNow });
+                _db.Categories.Add(new Category { Name = category!, Slug = category!.ToLowerInvariant().Replace(" ", "-"), Status = "active", CreatedOn = AppClock.UtcNow });
     }
 
     private static string BrandLabel(string value, List<Product> products) =>
@@ -528,14 +528,14 @@ public class DeviceUnitService : IDeviceUnitService
             });
 
         unit.Status = DeviceUnitStatus.Removed;
-        unit.RemovedAt = DateTime.UtcNow;
+        unit.RemovedAt = AppClock.UtcNow;
         unit.RemovedReason = why;
         unit.RemovedBy = Cut(removedBy, 150);
         var product = await _db.Products.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == unit.ProductId);
         if (product != null)
         {
             product.Quantity = Math.Max(0, product.Quantity - 1);
-            product.UpdatedAt = DateTime.UtcNow;
+            product.UpdatedAt = AppClock.UtcNow;
         }
         await _db.SaveChangesAsync();   // the ledger posts the loss (Services/ACCT/LedgerPoster.cs StockRemoval)
         return (await ListAsync(null, null, unit.ProductId)).First(u => u.Id == unit.Id);

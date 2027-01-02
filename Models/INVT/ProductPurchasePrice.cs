@@ -16,7 +16,7 @@ public class ProductPurchasePrice : ITenantEntity
     public Product? Product { get; set; }
     [Column(TypeName = "decimal(18,2)")]
     public decimal PurchasePrice { get; set; }
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = AppClock.UtcNow;
     [MaxLength(150)]
     public string? UpdatedBy { get; set; }
 }

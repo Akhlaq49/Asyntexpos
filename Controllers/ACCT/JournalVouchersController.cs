@@ -98,7 +98,7 @@ public class JournalVouchersController : ControllerBase
         if (error != null) return BadRequest(new { message = error });
         v.Date = dto.Date!.Value;
         v.Description = dto.Description!.Trim();
-        v.UpdatedAt = DateTime.UtcNow;
+        v.UpdatedAt = AppClock.UtcNow;
         _db.JournalVoucherLines.RemoveRange(v.Lines);
         foreach (var l in lines!) v.Lines.Add(l);
         await _db.SaveChangesAsync(ct);
@@ -126,7 +126,7 @@ public class JournalVouchersController : ControllerBase
         if (v.ReversalOfId != null) return BadRequest(new { message = "A reversal can't be reversed. Delete it instead." });
         var existing = await _db.JournalVouchers.Where(x => x.ReversalOfId == id).Select(x => x.Reference).FirstOrDefaultAsync(ct);
         if (existing != null) return BadRequest(new { message = $"This voucher has already been reversed by {existing}." });
-        var date = (dto.Date ?? DateTime.UtcNow).Date;
+        var date = (dto.Date ?? AppClock.UtcNow).Date;
         if (date < v.Date.Date) return BadRequest(new { message = "The reversal can't be dated before the voucher it reverses." });
         var description = string.IsNullOrWhiteSpace(dto.Description) ? $"Reversal of {v.Reference}" : dto.Description.Trim();
         var r = new JournalVoucher

@@ -51,7 +51,7 @@ public class AuthService : IAuthService
                 Name = dto.FullName.Trim(),
                 Email = dto.Email.ToLower().Trim(),
                 IsActive = true,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = AppClock.UtcNow
             };
             _db.Tenants.Add(tenant);
             await _db.SaveChangesAsync(); // Get the tenant Id
@@ -64,7 +64,7 @@ public class AuthService : IAuthService
                 Role = "SuperAdmin",  // Registering user becomes SuperAdmin (tenant owner)
                 IsActive = true,
                 TenantId = tenant.Id,  // Explicitly set — bypass auto-set since no JWT yet
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = AppClock.UtcNow
             };
 
             _db.Parties.Add(party);
@@ -121,19 +121,22 @@ public class AuthService : IAuthService
         return party == null ? null : MapToDto(party);
     }
 
+    /// <summary>Who the user is, in every request: also the user a change from the desktop app runs as (Services/SYST/Sync)</summary>
+    public static Claim[] ClaimsOf(Party party) => new[]
+    {
+        new Claim(ClaimTypes.NameIdentifier, party.Id.ToString()),
+        new Claim(ClaimTypes.Email, party.Email ?? ""),
+        new Claim(ClaimTypes.Name, party.FullName),
+        new Claim(ClaimTypes.Role, party.Role),
+        new Claim("TenantId", party.TenantId.ToString())  // ← embedded for all subsequent requests
+    };
+
     private string GenerateJwtToken(Party party)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        var claims = new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, party.Id.ToString()),
-            new Claim(ClaimTypes.Email, party.Email ?? ""),
-            new Claim(ClaimTypes.Name, party.FullName),
-            new Claim(ClaimTypes.Role, party.Role),
-            new Claim("TenantId", party.TenantId.ToString())  // ← embedded for all subsequent requests
-        };
+        var claims = ClaimsOf(party);
 
         var expiryMinutes = int.Parse(_config["Jwt:ExpiryMinutes"] ?? "1440");
 

@@ -18,6 +18,8 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.11" />
+    <!-- the offline desktop app keeps its data in SQLite (Services/SYST/Sync) -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
 
@@ -31,6 +33,7 @@
     <EmbeddedResource Include="Database\INVT\Schema.sql" LogicalName="INVT/Schema.sql" />
     <EmbeddedResource Include="Database\PRCH\Schema.sql" LogicalName="PRCH/Schema.sql" />
     <EmbeddedResource Include="Database\ACCT\Schema.sql" LogicalName="ACCT/Schema.sql" />
+    <EmbeddedResource Include="Database\SYST\Sync.sql" LogicalName="SYST/Sync.sql" />
     <!-- tests (unit tests project, Python acceptance tests, fixtures): not part of the app -->
     <Compile Remove="Tests\**" />
     <Content Remove="Tests\**" />

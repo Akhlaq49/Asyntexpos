@@ -25,7 +25,7 @@ public class Purchase : ITenantEntity
     public string Reference { get; set; } = string.Empty;
 
     [Required]
-    public DateTime Date { get; set; } = DateTime.UtcNow;
+    public DateTime Date { get; set; } = AppClock.UtcNow;
 
     [MaxLength(30)]
     public string Status { get; set; } = "Received"; // Received, Pending, Ordered, Cancelled
@@ -57,7 +57,7 @@ public class Purchase : ITenantEntity
     // Navigation property for line items
     public ICollection<PurchaseItem>? Items { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = AppClock.UtcNow;
 }

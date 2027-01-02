@@ -92,6 +92,25 @@ public class AppDbContext : DbContext
     public DbSet<JournalVoucher> JournalVouchers => Set<JournalVoucher>();
     public DbSet<JournalVoucherLine> JournalVoucherLines => Set<JournalVoucherLine>();
 
+    // The offline desktop app (Services/SYST/Sync): its changes waiting for the server, and the server's record of them
+    public DbSet<SyncOutboxOp> SyncOutbox => Set<SyncOutboxOp>();
+    public DbSet<SyncIdMap> SyncIdMaps => Set<SyncIdMap>();
+    public DbSet<SyncSetting> SyncSettings => Set<SyncSetting>();
+    public DbSet<SyncAppliedOp> SyncAppliedOps => Set<SyncAppliedOp>();
+
+    /// <summary>
+    /// SQLite (the offline desktop app, and the tests) can't add up or compare decimals in a query: amounts are kept
+    /// there as REAL and read back as decimal. SQL Server keeps decimal(18,2).
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        if (Database.IsSqlite())
+        {
+            configurationBuilder.Properties<decimal>().HaveConversion<double>();
+            configurationBuilder.Properties<decimal?>().HaveConversion<double?>();
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -315,6 +334,10 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<JournalEntry>(e => e.HasMany(x => x.Lines).WithOne(l => l.JournalEntry).HasForeignKey(l => l.JournalEntryId).OnDelete(DeleteBehavior.Cascade));
         modelBuilder.Entity<JournalVoucher>(e => e.HasMany(x => x.Lines).WithOne(l => l.JournalVoucher).HasForeignKey(l => l.JournalVoucherId).OnDelete(DeleteBehavior.Cascade));
 
+        // offline desktop app: a row added offline has one id on the server
+        modelBuilder.Entity<SyncIdMap>(e => e.HasIndex(x => x.LocalId).IsUnique());
+        modelBuilder.Entity<SyncOutboxOp>(e => e.HasIndex(x => x.OpId).IsUnique());
+
         // Finance & Accounting
         modelBuilder.Entity<Expense>(e =>
         {
@@ -374,11 +397,11 @@ public class AppDbContext : DbContext
         ApplySoftDeletes();
         // the ledger: documents that move money or stock post their journal entry in the same transaction
         var touched = _posting || _tenantId <= 0 ? null : LedgerPoster.Collect(this);
-        if (touched == null || touched.IsEmpty) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (touched == null || touched.IsEmpty) return await SaveTracedAsync(acceptAllChangesOnSuccess, cancellationToken);
         var ownTransaction = Database.CurrentTransaction == null ? await Database.BeginTransactionAsync(cancellationToken) : null;
         try
         {
-            var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            var saved = await SaveTracedAsync(acceptAllChangesOnSuccess, cancellationToken);
             await new LedgerPoster(this).SyncAsync(touched, cancellationToken);
             if (ownTransaction != null) await ownTransaction.CommitAsync(cancellationToken);
             return saved;
@@ -394,8 +417,24 @@ public class AppDbContext : DbContext
     internal async Task SaveLedgerAsync(CancellationToken ct)
     {
         _posting = true;
-        try { await base.SaveChangesAsync(true, ct); }
+        try { await SaveTracedAsync(true, ct); }
         finally { _posting = false; }
+    }
+
+    /// <summary>
+    /// The save itself. While a change is recorded for sync (the desktop app) or applied from it (the server), its
+    /// record goes in with the first save - in the same transaction - and the rows the save adds are noted, so the
+    /// desktop's ids can be matched to the server's (Services/SYST/Sync/SyncSaveHook.cs).
+    /// </summary>
+    private async Task<int> SaveTracedAsync(bool acceptAllChangesOnSuccess, CancellationToken ct)
+    {
+        var hook = Services.Sync.SyncSaveHook.From(_http?.HttpContext);
+        if (hook == null) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+        var added = Services.Sync.SyncSaveHook.Added(this);
+        hook.BeforeSave(this);
+        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+        hook.AfterSave(added);
+        return saved;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -442,7 +481,7 @@ public class AppDbContext : DbContext
         }
 
         // 2) turn every delete into an update that only marks the record
-        var now = DateTime.UtcNow;
+        var now = AppClock.UtcNow;
         var by = _http?.HttpContext?.User?.FindFirstValue(ClaimTypes.Name);
         if (by is { Length: > 150 }) by = by[..150];
         foreach (var entry in ChangeTracker.Entries().Where(e => e.State == EntityState.Deleted && IsSoft(e.Metadata)).ToList())

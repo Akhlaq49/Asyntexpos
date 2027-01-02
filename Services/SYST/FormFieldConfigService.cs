@@ -43,7 +43,7 @@ public class FormFieldConfigService : IFormFieldConfigService
         {
             existing.FieldLabel = fieldLabel;
             existing.IsVisible = isVisible;
-            existing.UpdatedAt = DateTime.UtcNow;
+            existing.UpdatedAt = AppClock.UtcNow;
         }
         else
         {
@@ -53,8 +53,8 @@ public class FormFieldConfigService : IFormFieldConfigService
                 FieldName = fieldName,
                 FieldLabel = fieldLabel,
                 IsVisible = isVisible,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
+                CreatedAt = AppClock.UtcNow,
+                UpdatedAt = AppClock.UtcNow
             };
             _db.FormFieldConfigs.Add(existing);
         }
@@ -79,13 +79,13 @@ public class FormFieldConfigService : IFormFieldConfigService
                 {
                     existing.IsVisible = cfg.IsVisible;
                     existing.FieldLabel = cfg.FieldLabel;
-                    existing.UpdatedAt = DateTime.UtcNow;
+                    existing.UpdatedAt = AppClock.UtcNow;
                     result.Add(existing);
                 }
                 else
                 {
-                    cfg.CreatedAt = DateTime.UtcNow;
-                    cfg.UpdatedAt = DateTime.UtcNow;
+                    cfg.CreatedAt = AppClock.UtcNow;
+                    cfg.UpdatedAt = AppClock.UtcNow;
                     _db.FormFieldConfigs.Add(cfg);
                     result.Add(cfg);
                 }
@@ -161,8 +161,8 @@ public class FormFieldConfigService : IFormFieldConfigService
         foreach (var d in defaults)
         {
             d.TenantId = tenantId;  // Explicitly set tenant for seeded records
-            d.CreatedAt = DateTime.UtcNow;
-            d.UpdatedAt = DateTime.UtcNow;
+            d.CreatedAt = AppClock.UtcNow;
+            d.UpdatedAt = AppClock.UtcNow;
         }
 
         _db.FormFieldConfigs.AddRange(defaults);

@@ -37,6 +37,8 @@ public static class DbNames
     public const string AcctViewUnbl = "ACCT_VIEW_UNBL", AcctViewBaln = "ACCT_VIEW_BALN";
     // ── procedures ──
     public const string SystProcDlco = "SYST_PROC_DLCO";
+    // ── the offline desktop app (Services/SYST/Sync): its changes waiting for the server, and the server's record of them ──
+    public const string SystOutb = "SYST_OUTB", SystIdmp = "SYST_IDMP", SystDskt = "SYST_DSKT", SystSync = "SYST_SYNC";
 
     /// <summary>The table of every entity of the model</summary>
     public static readonly IReadOnlyDictionary<Type, string> Tables = new Dictionary<Type, string>
@@ -54,5 +56,6 @@ public static class DbNames
         [typeof(Expense)] = FincExpn, [typeof(ExpenseCategory)] = FincExct, [typeof(FinanceEntry)] = FincEntr, [typeof(TaxType)] = FincTaxt,
         [typeof(LedgerAccount)] = AcctChrt, [typeof(JournalEntry)] = AcctJrnl, [typeof(JournalLine)] = AcctDetl, [typeof(AccountingSettings)] = AcctStng,
         [typeof(JournalVoucher)] = AcctJvhd, [typeof(JournalVoucherLine)] = AcctJvln,
+        [typeof(SyncOutboxOp)] = SystOutb, [typeof(SyncIdMap)] = SystIdmp, [typeof(SyncSetting)] = SystDskt, [typeof(SyncAppliedOp)] = SystSync,
     };
 }

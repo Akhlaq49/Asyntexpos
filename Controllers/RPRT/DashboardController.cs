@@ -20,7 +20,7 @@ public class DashboardController : ControllerBase
         _db = db;
     }
 
-    private static DateTime GetPakistanNow() => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, PakistanTimeZone);
+    private static DateTime GetPakistanNow() => TimeZoneInfo.ConvertTimeFromUtc(AppClock.UtcNow, PakistanTimeZone);
 
     /// <summary>
     /// POS Business Dashboard — sales, purchases, expenses, returns, products, customers.
@@ -28,7 +28,7 @@ public class DashboardController : ControllerBase
     [HttpGet("pos")]
     public async Task<IActionResult> GetPosDashboardData()
     {
-        var today = DateTime.UtcNow;
+        var today = AppClock.UtcNow;
         var thisMonthStart = new DateTime(today.Year, today.Month, 1);
         var lastMonthStart = thisMonthStart.AddMonths(-1);
 

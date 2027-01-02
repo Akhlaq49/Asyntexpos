@@ -45,7 +45,7 @@ public class PurchaseItem : ITenantEntity
     [Column(TypeName = "decimal(18,2)")]
     public decimal TotalCost { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 
     // Navigation properties
     public virtual Purchase? Purchase { get; set; }

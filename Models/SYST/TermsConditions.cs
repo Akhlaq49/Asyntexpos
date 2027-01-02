@@ -16,7 +16,7 @@ public class TermsConditions : ITenantEntity
 
     public string Content { get; set; } = string.Empty;
 
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = AppClock.UtcNow;
 
     [MaxLength(150)]
     public string? UpdatedBy { get; set; }

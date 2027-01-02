@@ -158,7 +158,7 @@ public class WhatsAppController : ControllerBase
         {
             foreach (var oldFile in System.IO.Directory.GetFiles(sharesDir))
             {
-                if (System.IO.File.GetCreationTimeUtc(oldFile) < DateTime.UtcNow.AddHours(-24))
+                if (System.IO.File.GetCreationTimeUtc(oldFile) < AppClock.UtcNow.AddHours(-24))
                     System.IO.File.Delete(oldFile);
             }
         }

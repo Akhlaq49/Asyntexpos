@@ -32,5 +32,5 @@ public class Tenant
     [MaxLength(200)]
     public string DefaultDashboard { get; set; } = "/admin-dashboard";
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 }

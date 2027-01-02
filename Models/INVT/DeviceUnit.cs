@@ -100,12 +100,12 @@ public class DeviceUnit : ITenantEntity
     [MaxLength(500)]
     public string? Notes { get; set; }
 
-    public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
+    public DateTime ReceivedAt { get; set; } = AppClock.UtcNow;
 
     [MaxLength(150)]
     public string? CreatedBy { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 
     public Product? Product { get; set; }
 }

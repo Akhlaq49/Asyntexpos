@@ -74,6 +74,6 @@ public class ReportsController : ControllerBase
 
     [HttpGet("annual-report")]
     public async Task<IActionResult> GetAnnualReport([FromQuery] int? year)
-        => Ok(await _reportService.GetAnnualReportAsync(year ?? DateTime.UtcNow.Year));
+        => Ok(await _reportService.GetAnnualReportAsync(year ?? AppClock.UtcNow.Year));
 
 }

@@ -15,7 +15,7 @@ public class ProductImage : ITenantEntity
     [Required, MaxLength(500)]
     public string ImagePath { get; set; } = string.Empty;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 
     // Navigation
     [ForeignKey("ProductId")]

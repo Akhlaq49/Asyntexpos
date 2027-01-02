@@ -15,7 +15,7 @@ public class Category : ITenantEntity
     [Required, MaxLength(200)]
     public string Slug { get; set; } = string.Empty;
 
-    public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedOn { get; set; } = AppClock.UtcNow;
 
     [Required, MaxLength(20)]
     public string Status { get; set; } = "active";

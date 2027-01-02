@@ -223,8 +223,8 @@ public class ReportService : IReportService
 
     public async Task<ProfitAndLossDto> GetProfitAndLossAsync(DateTime? from, DateTime? to)
     {
-        var startDate = from ?? DateTime.UtcNow.AddMonths(-5);
-        var endDate = to ?? DateTime.UtcNow;
+        var startDate = from ?? AppClock.UtcNow.AddMonths(-5);
+        var endDate = to ?? AppClock.UtcNow;
 
         var sales = await _db.Sales.Include(s => s.Items).ToListAsync();
         var purchases = await _db.Purchases.ToListAsync();

@@ -19,6 +19,6 @@ public class StockWriteOff : ITenantEntity
     public string Reason { get; set; } = string.Empty;
     [MaxLength(150)]
     public string? RemovedBy { get; set; }
-    public DateTime RemovedAt { get; set; } = DateTime.UtcNow;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime RemovedAt { get; set; } = AppClock.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 }

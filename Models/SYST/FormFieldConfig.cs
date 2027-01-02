@@ -19,6 +19,6 @@ public class FormFieldConfig : ITenantEntity
 
     public bool IsVisible { get; set; } = true;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
+    public DateTime UpdatedAt { get; set; } = AppClock.UtcNow;
 }

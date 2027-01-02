@@ -24,7 +24,7 @@ public class Expense : ITenantEntity
     [MaxLength(500)]
     public string Description { get; set; } = string.Empty;
 
-    public DateTime Date { get; set; } = DateTime.UtcNow;
+    public DateTime Date { get; set; } = AppClock.UtcNow;
 
     [Column(TypeName = "decimal(18,2)")]
     public decimal Amount { get; set; }
@@ -32,5 +32,5 @@ public class Expense : ITenantEntity
     [Required, MaxLength(20)]
     public string Status { get; set; } = "active";
 
-    public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedOn { get; set; } = AppClock.UtcNow;
 }

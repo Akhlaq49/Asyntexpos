@@ -27,7 +27,7 @@ public class FinanceEntry : ITenantEntity
     [MaxLength(30)]
     public string Method { get; set; } = "Cash";
 
-    public DateTime Date { get; set; } = DateTime.UtcNow;
+    public DateTime Date { get; set; } = AppClock.UtcNow;
 
     [MaxLength(60)]
     public string? Reference { get; set; }
@@ -37,7 +37,7 @@ public class FinanceEntry : ITenantEntity
 
     [MaxLength(150)]
     public string? CreatedBy { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 }
 
 public static class FinanceEntryType

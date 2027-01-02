@@ -60,17 +60,17 @@ public class PurchasePaymentsController : ControllerBase
             Reference = string.IsNullOrWhiteSpace(dto.Reference)
                 ? $"{purchase.Reference}-{(type == PurchasePaymentType.Refund ? "RF" : "P")}{no}"
                 : dto.Reference.Trim()[..Math.Min(60, dto.Reference.Trim().Length)],
-            Date = dto.Date ?? DateTime.UtcNow,
+            Date = dto.Date ?? AppClock.UtcNow,
             Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim()[..Math.Min(500, dto.Notes.Trim().Length)],
             CreatedBy = User.FindFirstValue(ClaimTypes.Name),
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = AppClock.UtcNow,
         };
         _db.PurchasePayments.Add(record);
         records.Add(record);
 
         purchase.Paid = PurchasePaymentRules.NetPaid(records);
         purchase.PaymentStatus = PurchasePaymentRules.Status(purchase.Paid, purchase.Total);
-        purchase.UpdatedAt = DateTime.UtcNow;
+        purchase.UpdatedAt = AppClock.UtcNow;
         await _db.SaveChangesAsync();
         return await ResultAsync(purchase);
     }

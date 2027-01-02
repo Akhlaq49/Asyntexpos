@@ -2,11 +2,22 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using ReactPosApi;
 using ReactPosApi.Data;
 using ReactPosApi.Models;
 using ReactPosApi.Services;
+using ReactPosApi.Services.Sync;
+using ReactPosApi.Services.Sync.Desktop;
 
-var builder = WebApplication.CreateBuilder(args);
+// The offline desktop app runs this same backend with NOVA_DESKTOP_DATA set: SQLite in that folder, its own
+// sign-in key, the POS pages served from here (Services/SYST/Sync/Desktop/DesktopMode.cs)
+var desktopDir = DesktopMode.DataDir();
+var builder = desktopDir == null
+    ? WebApplication.CreateBuilder(args)
+    : WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = desktopDir, EnvironmentName = "Desktop" });
+if (desktopDir != null) DesktopMode.Configure(builder, desktopDir);
+var desktop = desktopDir != null;
+builder.Services.Configure<DesktopOptions>(builder.Configuration.GetSection("Desktop"));
 
 // Add services to the container.
 builder.Services.AddControllers();
@@ -61,7 +72,20 @@ builder.Services.AddHttpClient<IAgentService, AgentService>();
 // EF Core - Microsoft SQL Server
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString));   // no retrying strategy: the app opens its own transactions
+{
+    if (desktop) options.UseSqlite(connectionString);
+    else options.UseSqlServer(connectionString);   // no retrying strategy: the app opens its own transactions
+});
+if (desktop)
+{
+    builder.Services.AddSingleton<DesktopSyncService>();
+    builder.Services.AddHttpClient<LiveApiClient>(c =>
+    {
+        var url = builder.Configuration["Desktop:LiveApiUrl"] ?? throw new InvalidOperationException("Desktop:LiveApiUrl is not set.");
+        c.BaseAddress = new Uri(url.EndsWith('/') ? url : url + "/");
+        c.Timeout = TimeSpan.FromSeconds(120);
+    });
+}
 
 // JWT Authentication
 var jwtKey = builder.Configuration["Jwt:Key"]!;
@@ -140,6 +164,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+// routing first, as the app always had it (UseRouting was implied); it runs again below for a synced change
+app.UseRouting();
 app.UseCors("AllowReactApp");
 // the website's stock is always the shop set in Storefront:TenantId, whatever the request says (TenantProvider reads the header)
 var storefrontTenant = builder.Configuration.GetValue<int?>("Storefront:TenantId") ?? 0;
@@ -159,14 +185,32 @@ app.Use(async (context, next) =>
         await context.Response.WriteAsJsonAsync(new { message = e.Message });
     }
 });
+if (desktop) app.UseMiddleware<DesktopMediaMiddleware>(); // the server's pictures, kept here the first time they show
 app.UseStaticFiles(); // serve wwwroot/uploads
+var desktopWeb = app.Configuration["Desktop:WebRoot"];
+var desktopPages = desktop && !string.IsNullOrEmpty(desktopWeb) && Directory.Exists(desktopWeb)
+    ? new StaticFileOptions { FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(desktopWeb) }
+    : null;
+if (desktopPages != null) app.UseStaticFiles(desktopPages); // the POS pages
+// a change made offline in a desktop app, run as the request it was (Services/SYST/Sync/SyncApplyMiddleware.cs)
+if (!desktop) app.UseMiddleware<SyncApplyMiddleware>();
+app.UseRouting(); // routes only a request the sync rewrote (others were routed above)
 app.UseAuthentication();
 app.UseMiddleware<FrozenAccountMiddleware>(); // a frozen user is signed out on their next request
+if (desktop) app.UseMiddleware<DesktopRecorderMiddleware>(); // changes made here are kept for the sync
 app.UseAuthorization();
 app.MapControllers();
+if (desktopPages != null) app.MapFallbackToFile("index.html", desktopPages); // the POS's own links (/pos, /products ...)
 
 // Database: created from the model when new, then the module scripts (Data/DatabaseSetup.cs); the default company
 // and its SuperAdmin (admin@gmail.com) are created once
+if (desktop)
+{
+    // the desktop app: tables from the model; the data comes from the server at the first start
+    using var scope = app.Services.CreateScope();
+    DesktopDatabase.Prepare(scope.ServiceProvider.GetRequiredService<AppDbContext>(), desktopDir!);
+}
+else
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -182,13 +226,13 @@ using (var scope = app.Services.CreateScope())
     var adminExists = db.Parties.IgnoreQueryFilters().NotDeleted().Any(p => p.Email == DefaultAdminEmail && p.Role == "SuperAdmin");
     if (!adminExists)
     {
-        var defaultTenant = new Tenant { Name = "System Admin", Email = DefaultAdminEmail, IsActive = true, CreatedAt = DateTime.UtcNow };
+        var defaultTenant = new Tenant { Name = "System Admin", Email = DefaultAdminEmail, IsActive = true, CreatedAt = AppClock.UtcNow };
         db.Tenants.Add(defaultTenant);
         db.SaveChanges();
         db.Parties.Add(new Party
         {
             FullName = "Admin", Email = DefaultAdminEmail, PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin123"),
-            Role = "SuperAdmin", IsActive = true, TenantId = defaultTenant.Id, CreatedAt = DateTime.UtcNow,
+            Role = "SuperAdmin", IsActive = true, TenantId = defaultTenant.Id, CreatedAt = AppClock.UtcNow,
         });
         db.SaveChanges();
     }

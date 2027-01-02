@@ -19,8 +19,8 @@ public class JournalVoucher : ITenantEntity
     /// <summary>Set on a voucher made by "Reverse": the voucher it undoes (its lines with debit and credit swapped)</summary>
     public int? ReversalOfId { get; set; }
     [MaxLength(150)] public string? CreatedBy { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
+    public DateTime UpdatedAt { get; set; } = AppClock.UtcNow;
     public List<JournalVoucherLine> Lines { get; set; } = new();
 }
 

@@ -124,7 +124,7 @@ public class AccountingController : ControllerBase
     public async Task<IActionResult> AccountBalances([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)
     {
         await _reports.EnsureFreshAsync(ct);
-        var end = (to ?? DateTime.UtcNow).Date;
+        var end = (to ?? AppClock.UtcNow).Date;
         var start = (from ?? LedgerReports.FiscalYearStart(end, await _reports.FiscalYearStartMonthAsync(ct))).Date;
         if (start > end) return BadRequest(new { message = "The start date is after the end date." });
         return Ok(await _reports.AccountBalancesAsync(start, end, ct));
@@ -147,7 +147,7 @@ public class AccountingController : ControllerBase
             .Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n > 0).Distinct().ToList();
         if (ids.Count == 0) return BadRequest(new { message = "Choose at least one account." });
         await _reports.EnsureFreshAsync(ct);
-        var fy = year ?? LedgerReports.FiscalYearStart(DateTime.UtcNow, await _reports.FiscalYearStartMonthAsync(ct)).Year;
+        var fy = year ?? LedgerReports.FiscalYearStart(AppClock.UtcNow, await _reports.FiscalYearStartMonthAsync(ct)).Year;
         if (fy < 2000 || fy > 2100) return BadRequest(new { message = "Choose a financial year." });
         return Ok(await _reports.GlBalancesAsync(ids, fy, ct));
     }
@@ -156,7 +156,7 @@ public class AccountingController : ControllerBase
     public async Task<IActionResult> ProfitAndLoss([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string basis = "accrual", CancellationToken ct = default)
     {
         await _reports.EnsureFreshAsync(ct);
-        var end = (to ?? DateTime.UtcNow).Date;
+        var end = (to ?? AppClock.UtcNow).Date;
         var start = (from ?? new DateTime(end.Year, end.Month, 1)).Date;
         return Ok(await _reports.ProfitAndLossAsync(start, end, basis, ct));
     }
@@ -165,7 +165,7 @@ public class AccountingController : ControllerBase
     public async Task<IActionResult> BalanceSheet([FromQuery] DateTime? asOf, CancellationToken ct)
     {
         await _reports.EnsureFreshAsync(ct);
-        return Ok(await _reports.BalanceSheetAsync((asOf ?? DateTime.UtcNow).Date, ct));
+        return Ok(await _reports.BalanceSheetAsync((asOf ?? AppClock.UtcNow).Date, ct));
     }
 
     [HttpGet("parties")]

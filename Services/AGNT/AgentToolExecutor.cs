@@ -151,7 +151,7 @@ public class AgentToolExecutor : IAgentToolExecutor
 
     private async Task<string> GetTodaySales()
     {
-        var today = DateTime.UtcNow.Date;
+        var today = AppClock.UtcNow.Date;
         var sales = await _db.Sales.Where(s => s.SaleDate >= today && s.SaleDate < today.AddDays(1)).ToListAsync();
         return ToJson(new
         {
@@ -267,7 +267,7 @@ public class AgentToolExecutor : IAgentToolExecutor
 
     private async Task<string> GetDashboardStats()
     {
-        var today = DateTime.UtcNow.Date;
+        var today = AppClock.UtcNow.Date;
         var totalProducts = await _db.Products.CountAsync();
         var totalCustomers = await _db.Parties.CountAsync(p => p.Role == "Customer" || p.Role == "customer");
         var totalSales = await _db.Sales.CountAsync();

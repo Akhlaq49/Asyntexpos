@@ -87,7 +87,7 @@ public class SaleService : ISaleService
                 OrderTax = dto.OrderTax, Discount = dto.Discount, Shipping = dto.Shipping,
                 Status = dto.Status, PaymentStatus = !string.IsNullOrEmpty(dto.ExpectedDate) ? "Pending" : "Unpaid", Notes = dto.Notes,
                 ExpectedDate = !string.IsNullOrEmpty(dto.ExpectedDate) ? DateTime.Parse(dto.ExpectedDate) : null,
-                SaleDate = DateTime.UtcNow, CreatedAt = DateTime.UtcNow,
+                SaleDate = AppClock.UtcNow, CreatedAt = AppClock.UtcNow,
                 Items = dto.Items.Select(i => new SaleItem
                 {
                     ProductId = i.ProductId, ProductName = i.ProductName, Quantity = i.Quantity,
@@ -159,7 +159,7 @@ public class SaleService : ISaleService
             }
 
             await _db.SaveChangesAsync();
-            await DeviceUnitService.SyncSaleAsync(_db, sale.Id, SaleLines(dto), DateTime.UtcNow);
+            await DeviceUnitService.SyncSaleAsync(_db, sale.Id, SaleLines(dto), AppClock.UtcNow);
             await transaction.CommitAsync();
             return new { sale.Id };
         }
@@ -226,7 +226,7 @@ public class SaleService : ISaleService
             {
                 SaleId = saleId, Reference = dto.Reference, ReceivedAmount = dto.ReceivedAmount,
                 PayingAmount = dto.PayingAmount, PaymentType = dto.PaymentType,
-                Description = dto.Description, PaymentDate = DateTime.UtcNow, CreatedAt = DateTime.UtcNow
+                Description = dto.Description, PaymentDate = AppClock.UtcNow, CreatedAt = AppClock.UtcNow
             };
             _db.SalePayments.Add(payment);
 
@@ -330,7 +330,7 @@ public class SaleService : ISaleService
         var response = new CustomerFifoPaymentResponseDto();
         decimal remaining = dto.Amount;
         var baseRef = string.IsNullOrWhiteSpace(dto.Reference)
-            ? $"FIFO-{DateTime.UtcNow:yyyyMMddHHmmssfff}"
+            ? $"FIFO-{AppClock.UtcNow:yyyyMMddHHmmssfff}"
             : dto.Reference.Trim();
 
         using var transaction = await _db.Database.BeginTransactionAsync();
@@ -353,8 +353,8 @@ public class SaleService : ISaleService
                     PayingAmount = pay,
                     PaymentType = dto.PaymentType,
                     Description = dto.Description ?? $"Bulk payment (FIFO) — {sale.CustomerName}",
-                    PaymentDate = DateTime.UtcNow,
-                    CreatedAt = DateTime.UtcNow
+                    PaymentDate = AppClock.UtcNow,
+                    CreatedAt = AppClock.UtcNow
                 };
                 _db.SalePayments.Add(payment);
 
@@ -568,8 +568,8 @@ public class SalesReturnService : ISalesReturnService
             OrderTax = dto.OrderTax, Discount = dto.Discount, Shipping = dto.Shipping,
             GrandTotal = dto.GrandTotal, Paid = dto.Paid, Due = dto.Due,
             Status = dto.Status, PaymentStatus = dto.PaymentStatus,
-            ReturnDate = dto.ReturnDate != null ? DateTime.Parse(dto.ReturnDate) : DateTime.UtcNow,
-            CreatedAt = DateTime.UtcNow,
+            ReturnDate = dto.ReturnDate != null ? DateTime.Parse(dto.ReturnDate) : AppClock.UtcNow,
+            CreatedAt = AppClock.UtcNow,
             Items = dto.Items.Select(i => new SalesReturnItem
             {
                 ProductName = i.ProductName, NetUnitPrice = i.NetUnitPrice,

@@ -22,7 +22,7 @@ public class LedgerAccount : ITenantEntity
     /// <summary>The posting rules find the account by this key (receivable, stock, sales ...); null = added by a person</summary>
     [MaxLength(60)] public string? SystemKey { get; set; }
     public bool IsActive { get; set; } = true;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
 }
 
 public class JournalEntry : ITenantEntity
@@ -35,7 +35,7 @@ public class JournalEntry : ITenantEntity
     public int VoucherId { get; set; }
     [MaxLength(100)] public string? Reference { get; set; }
     [MaxLength(300)] public string? Description { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = AppClock.UtcNow;
     public List<JournalLine> Lines { get; set; } = new();
 }
 
